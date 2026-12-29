@@ -59,3 +59,6 @@ button:focus-visible,[role=slider]:focus-visible{outline:3px solid var(--teal);o
 #fade.on{opacity:1}
 body[data-mode=photo] #plan,body[data-mode=photo] #planBtn,body[data-mode=doll] #planBtn{display:none}
 body[data-mode=photo] #caption{bottom:96px;font-size:15px;padding:8px 14px}
+
+.embed #top h1{display:none}.embed #top p{font-size:15px;margin:0;padding:8px 12px;border-radius:8px;background:var(--paper);color:var(--ink);text-shadow:none}.embed canvas#view:focus-visible{outline:3px solid var(--teal);outline-offset:-3px}
+@media (max-width:760px){.embed #planBtn{top:8px;right:8px;padding:8px 12px}.embed #top{top:8px;left:8px}.embed #modes{top:54px}.embed #plan{top:106px;left:8px;right:8px}.embed #hint{font-size:13px}}

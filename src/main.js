@@ -7,6 +7,9 @@ import { drawPlan } from './plan.js';
 
 const $ = s => document.querySelector(s), canvas = $('#view'), EYE = 1.55, rad = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, params = new URLSearchParams(location.search);
+// Inside the homepage the wheel scrolls the page, the tour opens by itself, and drawing stops off screen.
+const embed = window.name === 'villa-embed' || params.has('embed'); document.body.classList.toggle('embed', embed);
+let onScreen = true; if (embed) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; }).observe(canvas);
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch { $('#enter').textContent = 'WebGL is not available'; throw new Error('WebGL unavailable'); }
@@ -100,7 +103,7 @@ const up = e => {
   if (drag && e.timeStamp - drag.t > 60) yawV = pitchV = 0; drag = null; canvas.classList.remove('drag');
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { hover = null; ring.visible = false; wake(); });
-canvas.addEventListener('wheel', e => { if (mode !== 'walk') return; e.preventDefault(); me.fov = Math.max(32, Math.min(78, me.fov * Math.exp(e.deltaY * 0.0008))); wake(); }, { passive: false });
+canvas.addEventListener('wheel', e => { if (mode !== 'walk' || (embed && !e.ctrlKey)) return; e.preventDefault(); me.fov = Math.max(32, Math.min(78, me.fov * Math.exp(e.deltaY * 0.0008))); wake(); }, { passive: false });
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || !world) return; const k = e.key.toLowerCase();
   if (k === 'escape' && mode !== 'walk') return setMode('walk');
@@ -130,7 +133,7 @@ function doll(on) {
   w.scene.background = on ? new THREE.Color(0xc9d0cb) : null; planUi.el.closest('#plan').style.visibility = on ? 'hidden' : '';
   if (on) {
     camera.near = 0.5; dollGains();
-    orbit = new OrbitControls(camera, canvas); orbit.target.set(0.2, -0.2, -0.6); if (camera.aspect < 1) camera.position.set(17, 25, 0.5); else camera.position.set(6.5, 14.5, 11.5); camera.fov = 40; camera.updateProjectionMatrix(); orbit.maxPolarAngle = 1.35; orbit.minDistance = 5; orbit.maxDistance = 40; orbit.enableDamping = true; orbit.autoRotate = !calm; orbit.autoRotateSpeed = 0.5; orbit.addEventListener('start', () => { orbit.autoRotate = false; }); orbit.addEventListener('change', () => wake());
+    orbit = new OrbitControls(camera, canvas); orbit.target.set(0.2, -0.2, -0.6); if (camera.aspect < 1) camera.position.set(17, 25, 0.5); else camera.position.set(6.5, 14.5, 11.5); camera.fov = 40; camera.updateProjectionMatrix(); orbit.maxPolarAngle = 1.35; orbit.minDistance = 5; orbit.maxDistance = 40; orbit.enableDamping = true; orbit.enableZoom = !embed; orbit.autoRotate = !calm; orbit.autoRotateSpeed = 0.5; orbit.addEventListener('start', () => { orbit.autoRotate = false; }); orbit.addEventListener('change', () => wake());
   } else { orbit.dispose(); orbit = null; camera.near = 0.05; }
 }
 
@@ -167,7 +170,7 @@ function setSplit(p) { split = Math.max(0, Math.min(100, p)); const r = shot.rec
 const NAMES = { hall: 'Living & dining', corr: 'Hallway', bedA: 'Bedroom 1', bedB: 'Bedroom 2', bA: 'Bath 1', bB: 'Bath 2', court: 'Pool court', ext: 'Garden', front: 'Entrance' };
 let last = 0, slow = 0, doorA = 90, frames = 0;
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016), raw = t - last; last = t; if (document.hidden) return;
+  const dt = Math.min(0.05, (t - last) / 1000 || 0.016), raw = t - last; last = t; if (document.hidden || !onScreen) return;
   if (mode === 'walk' || mode === 'tour') {
     stepTour(dt); if (stepWalk(dt)) wake();
     camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); const f = viewFov(); if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
@@ -195,11 +198,12 @@ function frame(t) {
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }
   for (const s of SHOTS) { const b = document.createElement('button'); b.dataset.id = s.id; b.innerHTML = `<img loading="lazy" src="photos/${String(s.id).padStart(2, '0')}s.jpg" alt="${s.t}">`; b.onclick = () => openShot(s); $('#shots').append(b); }
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-  const planBtn = $('#planBtn'), setPlan = v => { $('#plan').hidden = !v; planBtn.setAttribute('aria-expanded', v); }; planBtn.onclick = () => setPlan($('#plan').hidden); if (innerWidth < 760) setPlan(false);
+  const planBtn = $('#planBtn'), setPlan = v => { $('#plan').hidden = !v; planBtn.setAttribute('aria-expanded', v); }; planBtn.onclick = () => setPlan($('#plan').hidden); if (innerWidth < 760 || embed) setPlan(false);
   camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(world.scene, camera);
   $('#bar').value = 1; const go1 = $('#enter'); go1.disabled = false; go1.textContent = 'Enter the villa'; renderer.setAnimationLoop(frame);
   go1.onclick = () => { $('#load').classList.add('gone'); setTimeout(() => $('#load').hidden = true, 900); canvas.focus(); setTimeout(() => $('#hint').style.opacity = 0, 9000); };
-  if (params.has('skip')) { $('#load').hidden = true; }
+  if (params.has('skip')) { $('#load').hidden = true; } else if (embed) go1.click();
+  addEventListener('hashchange', () => { const s = SPOTS.find(s => s.id === location.hash.slice(1)); if (s) { setMode('walk'); visit(s); } });
   window.__villa = { me, camera, world, renderer, setMode, openShot, SHOTS, SPOTS, place, go, visit, ZONES, setSplit, heightAt, wake, get zone() { return zone; }, get mode() { return mode; }, get walking() { return !!walkTo; }, get tour() { return tour; } };
   document.documentElement.dataset.ready = '1';
 })().catch(e => { console.error(e); $('#enter').textContent = 'The tour could not load. Reload to try again.'; });

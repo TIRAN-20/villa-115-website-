@@ -22,7 +22,7 @@
 <header class="nav" id="nav">
   <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Villa 115</a>
   <nav id="links" aria-label="Main">
-    <a href="#villa">The villa</a><a href="#days">Days</a><a href="#plan">Floor plan</a><a href="#rooms">Rooms</a><a href="#season">When to come</a><a href="./tour.html">3D tour</a>
+    <a href="#villa">The villa</a><a href="#days">Days</a><a href="#plan">Floor plan</a><a href="#tour">3D tour</a><a href="#rooms">Rooms</a><a href="#season">When to come</a>
   </nav>
   <a class="btn" href="#stay">Plan a stay</a>
   <button class="menu" id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button>
@@ -38,7 +38,7 @@
       <p class="mono metaRow"><span><b>Two bedrooms</b></span><span>Nugegoda · 6.87° N · 79.89° E</span><span>Private pool</span></p>
       <div class="introFoot">
         <p><strong>A quiet villa wrapped around a teal pool.</strong><br>Two bedrooms, a sunken lounge, and glass doors that slide open to the water.</p>
-        <div class="chips"><a href="#villa">The pool</a><a href="#rooms">The rooms</a><a href="./tour.html">Walk it in 3D</a></div>
+        <div class="chips"><a href="#villa">The pool</a><a href="#rooms">The rooms</a><a href="#tour">Walk it in 3D</a></div>
       </div>
     </div>
     <div class="reveal" id="reveal">
@@ -82,11 +82,22 @@
     <div class="planBox"><svg id="planSvg" aria-hidden="true"></svg><div id="pins"></div><div class="tip" id="tip" role="status"></div></div>
     <ol class="planList" id="planList"></ol>
   </div>
-  <p class="fine">Measured from photos, so sizes are approximate. <a href="./tour.html">Open the full 3D tour</a></p>
+  <p class="fine">Measured from photos, so sizes are approximate. <a href="#tour">Go to the 3D tour</a></p>
+</div></section>
+
+<section class="sec light" id="tour"><div class="wrap">
+  <p class="mono eyebrow"><b>04</b> 3D tour</p>
+  <h2 class="h big" data-rise>Walk <em>right in</em></h2>
+  <p class="lead">Look around every room before you book. Drag to look, tap the floor to walk, or let the guided tour lead the way.</p>
+  <div class="tourBox" id="tourBox">
+    <img loading="lazy" src="/photos/tour.webp" width="1600" height="900" alt="3D model of the villa seen from above with the roof off, showing the bedrooms, living area and pool">
+    <a class="btn tourStart" id="tourStart" href="./tour.html">Start the 3D tour</a>
+  </div>
+  <p class="fine tourNote"><span>Loads about 15 MB the first time.</span><span class="tourLinks"><button type="button" id="tourClose" hidden>Close the tour</button><a href="./tour.html">Open it on a full page</a></span></p>
 </div></section>
 
 <section class="sec dark" id="rooms"><div class="wrap">
-  <p class="mono eyebrow"><b>04</b> The rooms</p>
+  <p class="mono eyebrow"><b>05</b> The rooms</p>
   <h2 class="h big" data-rise>Corners and <em>rooms</em> we love</h2>
   <div class="between">
     <p class="lead">Concrete, cane, warm wood and a lot of green. Every room has its own way of looking out.</p>
@@ -107,7 +118,7 @@
 </div></section>
 
 <section class="sec" id="season"><div class="wrap">
-  <p class="mono eyebrow"><b>05</b> When to come</p>
+  <p class="mono eyebrow"><b>06</b> When to come</p>
   <h2 class="h big" data-rise>Pick your <em>season</em></h2>
   <p class="lead">It is warm all year, so the thing to plan around is rain.</p>
   <div class="seasonGrid">
@@ -120,7 +131,7 @@
 <section class="sec stayWrap" id="stay"><div class="wrap"><div class="stay">
   <img loading="lazy" src="/photos/19.jpg" width="1440" height="1080" alt="">
   <div class="stayText">
-    <p class="mono eyebrow">06 Plan a stay</p>
+    <p class="mono eyebrow">07 Plan a stay</p>
     <h2 class="h big" data-rise>Stay for <em>one more</em> swim</h2>
     <p>Tell us when you would like to come and how many you are. We will reply with availability and the price.</p>
   </div>
@@ -141,7 +152,7 @@
 <footer class="footer"><div class="wrap">
   <div class="footGrid">
     <div><a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Villa 115</a><p>A two-bedroom villa with a private pool in Nugegoda, Sri Lanka.</p><a class="btn" href="#stay">Plan a stay</a></div>
-    <div><p class="mono">Look around</p><a href="#rooms">Rooms</a><a href="#plan">Floor plan</a><a href="./tour.html">3D tour</a></div>
+    <div><p class="mono">Look around</p><a href="#rooms">Rooms</a><a href="#plan">Floor plan</a><a href="#tour">3D tour</a></div>
     <div><p class="mono">Plan</p><a href="#days">Three days</a><a href="#season">When to come</a><a href="#stay">Dates and guests</a></div>
     <div id="contact"><p class="mono">Contact</p></div>
   </div>

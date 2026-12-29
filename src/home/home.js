@@ -127,6 +127,22 @@ function show(i) {
 [pins, rows].forEach(set => set.forEach((e, i) => { e.addEventListener('pointerenter', q => { if (q.pointerType === 'mouse') show(i); }); e.addEventListener('focus', () => show(i)); }));
 pins.forEach((e, i) => e.onclick = () => show(i)); $('.planGrid').addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') show(-1); });
 
+// ---------- 3D tour, loaded into the page only when asked for ----------
+const tourBox = $('#tourBox'), tourCover = [...tourBox.children], tourClose = $('#tourClose'); let tourFrame = null;
+function openTour(room) {
+  const url = new URL(`tour.html${room ? `#${room}` : ''}`, document.baseURI).href;
+  if (!tourFrame) {
+    tourFrame = document.createElement('iframe'); tourFrame.name = 'villa-embed'; tourFrame.title = '3D tour of Villa 115'; tourFrame.src = url;
+    tourBox.replaceChildren(tourFrame); tourClose.hidden = false;
+  } else if (room) tourFrame.contentWindow.location.replace(url);
+  tourFrame.focus({ preventScroll: true });
+}
+tourClose.addEventListener('click', () => { tourFrame = null; tourBox.replaceChildren(...tourCover); tourClose.hidden = true; $('#tourStart').focus({ preventScroll: true }); });
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href*="tour.html"]'); if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || a.closest('.tourNote')) return;
+  e.preventDefault(); openTour(a.hash.slice(1)); tourBox.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' });
+});
+
 // ---------- season ----------
 const bars = $('#bars'), top = Math.max(...MONTHS.map(m => m.mm));
 bars.innerHTML = MONTHS.map((m, i) => `<button class="${m.best ? 'best' : ''}" style="--v:${m.mm / top};--i:${i}" aria-label="${m.name}, ${m.mm} millimetres of rain"><b>${m.mm}</b><i></i><span class="mono">${m.name.slice(0, 3)}</span></button>`).join('');
