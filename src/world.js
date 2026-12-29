@@ -112,7 +112,10 @@ export async function loadWorld(renderer, onProgress) {
   const lm = {};
   const jobs = Object.keys(meta.lights).map(async n => { const t = await tl.loadAsync(A + n + '.webp'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.channel = 1; t.anisotropy = 4; lm[n] = t; parts[n] = 0.5; report(); });
   const bd = tl.loadAsync(A + 'trees.webp');
-  const gltf = await new GLTFLoader().loadAsync(A + 'villa.glb', e => { parts.glb = 6 * Math.min(1, e.loaded / meta.glbBytes); report(); });
+  const loader = new GLTFLoader();
+  // Decode textures through <img> rather than fetch(blob:), which strict content security policies block.
+  loader.register(p => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img-textures' }; });
+  const gltf = await loader.loadAsync(A + 'villa.glb', e => { parts.glb = 6 * Math.min(1, e.loaded / meta.glbBytes); report(); });
   await Promise.all(jobs);
 
   const cache = new Map(), root = new THREE.Group(); scene.add(root); let door = null; const caps = new THREE.Group(); scene.add(caps);
