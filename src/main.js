@@ -15,7 +15,7 @@ catch { $('#enter').textContent = 'WebGL is not available'; throw new Error('Web
 installToneMapping(renderer); const post = createPost(renderer);
 let dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
 
-const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 140); camera.rotation.order = 'YXZ';
+const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 140); camera.rotation.order = 'YXZ'; camera.layers.enable(1); // layer 1: fine detail that reflections skip
 const me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 62 };
 let world, mode = 'walk', zone = 'hall', dirty = 3, orbit, shot = null, walkTo = null, tour = null, planUi, keys = {}, yawV = 0, pitchV = 0;
 const wake = (n = 3) => { dirty = Math.max(dirty, n); };
@@ -130,6 +130,7 @@ function doll(on) {
     camera.near = 0.5; dollGains();
     orbit = new OrbitControls(camera, canvas); orbit.target.set(0.2, -0.2, -0.6); if (camera.aspect < 1) camera.position.set(17, 25, 0.5); else camera.position.set(6.5, 14.5, 11.5); camera.fov = 40; camera.updateProjectionMatrix(); orbit.maxPolarAngle = 1.35; orbit.minDistance = 5; orbit.maxDistance = 40; orbit.enableDamping = true; orbit.autoRotate = !calm; orbit.autoRotateSpeed = 0.5; orbit.addEventListener('start', () => { orbit.autoRotate = false; }); orbit.addEventListener('change', () => wake());
   } else { orbit.dispose(); orbit = null; camera.near = 0.05; }
+  w.refresh(hdr() ? getLevel() : 0, on);
 }
 
 function startTour() { tour = { i: -1, t: 0, wait: 0 }; nextStop(); }
@@ -191,6 +192,7 @@ function frame(t) {
   const p = camera.position, near = mode !== 'doll' && mode !== 'photo' && Math.hypot(p.x - 6.1, p.z + 0.7) < 2.1, ta = near ? 176 : 90;
   if (world.door && Math.abs(doorA - ta) > 0.1) { doorA = frozen ? ta : doorA + (ta - doorA) * (1 - Math.exp(-dt * 4)); world.door.rotation.y = doorA * rad; wake(); }
   const wet = zone === 'court' || zone === 'hall' || mode === 'doll'; world.water.visible = mode !== 'doll' && wet; if (wet && !calm && !frozen) { time.value += dt; wake(); }
+  if (world.greenery) { world.greenery.cull(zone, p.x, mode === 'doll'); world.order(zone, camera.near, world.greenery.root.visible && mode !== 'doll'); }
   for (const m of world.mirrors) m.visible = mode !== 'doll' && m.userData.zone === zone;
   if (dirty > 0) { dirty--; draw(); frames++;
     if (!frozen && raw < 400 && frames > 60) { slow += raw > 28 ? 1 : -0.5; if (slow < 0) slow = 0; if (slow > 40 && dpr > 0.8 && !params.has('hq')) { dpr = Math.max(0.8, dpr * 0.8); renderer.setPixelRatio(dpr); slow = 0; resize(); } } }
@@ -201,8 +203,8 @@ function frame(t) {
   resize(); addEventListener('resize', resize); if (matchMedia('(pointer: coarse)').matches) $('#hint').textContent = 'Drag to look around. Tap the floor to walk there.';
   world = await loadWorld(renderer, v => { $('#bar').value = v * 0.96; });
   world.solid = world.root.children.filter(o => o.isMesh && o.userData.kind === 'lm' && !/ceil/.test(o.userData.mat)); 
-  renderer.toneMappingExposure = 1; world.capture(); world.finish();
-  onLevel(() => { const on = hdr(); world.setHDR(on); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
+  renderer.toneMappingExposure = 1; world.capture(); world.finish(); for (const r of [world.water, ...world.mirrors]) r.getReflectionCamera(camera).layers.set(0);
+  onLevel(() => { const on = hdr(); world.setHDR(on); world.refresh(on ? getLevel() : 0, mode === 'doll'); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
   planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
   const start = SPOTS.find(s => s.id === (params.get('at') || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }

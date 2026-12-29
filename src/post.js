@@ -43,12 +43,12 @@ export function createPost(renderer) {
     supported, overlay,
     render(scene, camera) {
       renderer.getDrawingBufferSize(size);
-      if (!target) target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+      if (!target) target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType) }); // 24-bit: the default 16 lets walls flicker through each other
       else target.setSize(size.x, size.y);
       renderer.setRenderTarget(target); renderer.render(scene, camera);
       renderer.setRenderTarget(null); quad.material.uniforms.tScene.value = target.texture; quad.render(renderer);
       if (overlay.children.some(o => o.visible)) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
     },
-    release() { if (target) { target.dispose(); target = null; } },
+    release() { if (target) { target.depthTexture.dispose(); target.dispose(); target = null; } },
   };
 }

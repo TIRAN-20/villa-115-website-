@@ -7,6 +7,8 @@ Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run bu
 - `src/main.js`: camera, controls, modes, the frame loop (`frame` and `draw`), and `still()`, which freezes one exact moment
 - `src/world.js`: loads the model and lightmaps, patches the materials, makes glass, mirrors, water and sky
 - `src/post.js`: the tone curve and the HDR path. New full-screen passes go between its two steps
+- `src/greenery.js`: LEVEL 1 plants, trees and grass, all instanced and seeded. `AREA` sets light and haze; `cull` picks what each room can see
+- `src/edges.js`: rounds hard edges and closes gaps between wall panels, keeping lightmap UVs. `order` in `src/world.js` stops walls speckling through each other
 - `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
 - `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
 
