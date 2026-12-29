@@ -9,6 +9,9 @@
     "shot": "node tools/shot.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource/dm-serif-display": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

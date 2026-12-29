@@ -26,7 +26,7 @@ try {
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: +(opt.scale || 1) });
   page.setDefaultTimeout(180000); page.on('pageerror', e => { failed = true; console.error('Page error:', e.message); });
   page.on('console', m => { if (/error|warning/.test(m.type()) && !/GPU stall|GL Driver Message|favicon|404/.test(m.text())) console.warn('Page:', m.text()); });
-  await page.goto(`http://localhost:${server.httpServer.address().port}/?skip&hq&level=${levels[0]}`);
+  await page.goto(`http://localhost:${server.httpServer.address().port}/tour.html?skip&hq&level=${levels[0]}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached' });
   await page.addStyleTag({ content: 'body>*:not(#view){display:none!important}' });
 

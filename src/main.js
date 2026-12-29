@@ -208,7 +208,7 @@ function frame(t) {
   const refresh = () => world.refresh(hdr() ? getLevel() : 0, mode === 'doll');
   onLevel(() => { const on = hdr(); world.setHDR(on); refresh(); if (world.loading) world.loading.then(() => { refresh(); wake(4); }, e => console.warn('LEVEL 2 surfaces did not load:', e)); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
   planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
-  const start = SPOTS.find(s => s.id === (params.get('at') || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
+  const start = SPOTS.find(s => s.id === (params.get('at') || location.hash.slice(1) || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }
   for (const s of SHOTS) { const b = document.createElement('button'); b.dataset.id = s.id; b.innerHTML = `<img loading="lazy" src="photos/${String(s.id).padStart(2, '0')}s.jpg" alt="${s.t}">`; b.onclick = () => openShot(s); $('#shots').append(b); }
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));

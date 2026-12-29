@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Villa 115: 3D tour</title>
+<meta name="claude:search" content="Walkable 3D tour of a two-bedroom villa with a private plunge pool. Look around, walk room to room, open the dollhouse view, follow a guided tour, or wipe between real photos and the 3D model.">
+<meta name="description" content="Walk through Villa 115, a two-bedroom villa with a private plunge pool in Nugegoda, Sri Lanka.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Interactive 3D view of Villa 115"></canvas>
+
+<div id="compare" hidden>
+  <img id="cmpImg" alt="Original photograph">
+  <div id="cmpBar" role="slider" tabindex="0" aria-label="Compare photo and 3D model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span></span></div>
+  <p class="tag left">Photo</p><p class="tag right">3D model</p>
+</div>
+
+<header id="top">
+  <h1><a href="./index.html" aria-label="Villa 115, back to the homepage">Villa 115</a></h1>
+  <p id="where" aria-live="polite"></p>
+</header>
+
+<nav id="modes" aria-label="View">
+  <button data-mode="walk" aria-pressed="true">Walk</button>
+  <button data-mode="doll" aria-pressed="false">Dollhouse</button>
+  <button data-mode="tour" aria-pressed="false">Guided tour</button>
+  <button data-mode="photo" aria-pressed="false">Compare photos</button>
+</nav>
+
+<aside id="plan" aria-label="Floor plan"><svg id="planSvg"></svg></aside>
+<button id="planBtn" aria-expanded="true" aria-controls="plan">Plan</button>
+
+<div id="rooms" role="group" aria-label="Rooms"></div>
+<div id="shots" role="group" aria-label="Photos to compare" hidden></div>
+<p id="caption" aria-live="polite" hidden></p>
+<p id="hint">Drag to look around. Click the floor to walk there, or use W A S D.</p>
+
+<p id="toast" role="status"></p>
+<div id="fade"></div>
+<div id="load">
+  <div>
+    <h2>Villa 115</h2>
+    <p>Nugegoda, Sri Lanka</p>
+    <progress id="bar" max="1" value="0"></progress>
+    <button id="enter" disabled>Loading</button>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
