@@ -11,6 +11,8 @@ Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run bu
 - `src/edges.js`: rounds hard edges and closes gaps between wall panels, keeping lightmap UVs. `order` in `src/world.js` stops walls speckling through each other
 - `src/surfaces.js`: LEVEL 2 materials. The table at the top picks maps and strengths for each material; the shader parts sit behind `#ifdef L2`. Nothing downloads below LEVEL 2
 - `tools/pbr.py`: makes the maps in `public/assets/pbr/` (relief, roughness, occlusion, and a new colour picture where the old one was mirrored or too flat). Check patterns and sizes against `public/photos/`
+- `src/sun.js`: LEVEL 3 light. `LOOK` sets exposure, contrast and sky tint for each zone; `STRENGTH` and `WARM` set the sun; `BRANCH` places the leaf shadows. Shadow maps are only redrawn as the visitor walks. The sun's direction comes from `tools/scene.py`
+- `tools/sun.py`: takes the baked sun out of the lightmaps and writes `public/assets/sky/`, so the real-time sun is not counted twice. Run it again after any new bake
 - `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
 - `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
 

@@ -166,7 +166,10 @@ function setSplit(p) { split = Math.max(0, Math.min(100, p)); const r = shot.rec
 const NAMES = { hall: 'Living & dining', corr: 'Hallway', bedA: 'Bedroom 1', bedB: 'Bedroom 2', bA: 'Bath 1', bB: 'Bath 2', court: 'Pool court', ext: 'Garden', front: 'Entrance' };
 let last = 0, slow = 0, doorA = 90, frames = 0, frozen = false;
 const hdr = () => getLevel() > 0 && post.supported;
-function draw() { if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera); }
+function draw() {
+  if (world.sunny && world.sun.update(mode === 'doll' ? orbit.target : camera.position, frozen || mode === 'doll')) wake(2);
+  if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera);
+}
 let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
 // Freeze the tour at one exact moment and draw it: { at: 'pool' } | { photo: 6 } | { doll: true } | { x, z, yaw, pitch, fov }, plus level and time.
 async function still(o = {}) {
@@ -206,7 +209,7 @@ function frame(t) {
   world.solid = world.root.children.filter(o => o.isMesh && o.userData.kind === 'lm' && !/ceil/.test(o.userData.mat)); 
   renderer.toneMappingExposure = 1; world.capture(); world.finish(); for (const r of [world.water, ...world.mirrors]) r.getReflectionCamera(camera).layers.set(0);
   const refresh = () => world.refresh(hdr() ? getLevel() : 0, mode === 'doll');
-  onLevel(() => { const on = hdr(); world.setHDR(on); refresh(); if (world.loading) world.loading.then(() => { refresh(); wake(4); }, e => console.warn('LEVEL 2 surfaces did not load:', e)); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
+  onLevel(() => { const on = hdr(); world.setHDR(on); refresh(); if (world.loading) world.loading.then(() => { refresh(); wake(4); }, e => console.warn('Files for this LEVEL did not load:', e)); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
   planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
   const start = SPOTS.find(s => s.id === (params.get('at') || location.hash.slice(1) || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }

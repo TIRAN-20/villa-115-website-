@@ -6,6 +6,7 @@ import { untone } from './post.js';
 import { createGreenery } from './greenery.js';
 import { roundEdges, closeGaps } from './edges.js';
 import * as surfaces from './surfaces.js';
+import * as sun from './sun.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -39,7 +40,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind, u2: surfaces.uniforms(zone) };
+  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone) } };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -63,7 +64,7 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <envmap_physical_pars_fragment>', env);
     // Diffuse comes only from the path-traced bake; probes add specular, dimmed where the bake is dark.
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
-      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
+      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
     if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
@@ -76,7 +77,7 @@ function patch(mat, zone, kind, vcScale) {
         diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.+.5*caustic(vWP.xz*2.6+vWP.y*1.7)),under); }`);
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
     f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>');
-    s.fragmentShader = surfaces.fragment(f); s.vertexShader = surfaces.vertex(s.vertexShader);
+    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + 'void main() {'); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
   mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
   mat.userData.vcScale = vcScale;
@@ -84,23 +85,27 @@ function patch(mat, zone, kind, vcScale) {
   return mat;
 }
 
+// Exposure of a zone. From LEVEL 3 each zone has its own grade, and the eye settles in steps of light rather than evenly:
+// quickly when it gets brighter, slowly when it gets darker.
+let sunny = false; const E = z => ZONES[z].e * (sunny ? sun.LOOK[z].e : 1);
 export function applyGains(cam, blend = 1) {
-  const c = ZONES[cam].e; let moving = false;
+  const c = E(cam); let moving = false;
   for (const z in ZONES) {
-    const t = z === cam ? c : Math.pow(c, 0.24) * Math.pow(ZONES[z].e, 0.76), g = gains[z] + (t - gains[z]) * blend;
+    const from = !sunny ? 0.24 : E(z) > c ? sun.toDark : sun.toBright, t = z === cam ? c : Math.pow(c, from) * Math.pow(E(z), 1 - from), g = sunny && blend < 1 ? gains[z] * Math.pow(t / gains[z], blend * (t > gains[z] ? 0.6 : 1.1)) : gains[z] + (t - gains[z]) * blend;
     if (Math.abs(g - gains[z]) > 1e-3) moving = true; gains[z] = g;
   }
   setGains(); return moving;
 }
 // Dollhouse: every room at its own exposure, daylight areas held back so walls do not clip.
-export function dollGains() { for (const z in ZONES) gains[z] = ZONES[z].e * ({ court: 0.8, ext: 0.62, front: 0.72 }[z] || 0.85); setGains(); }
+export function dollGains() { for (const z in ZONES) gains[z] = E(z) * ({ court: 0.8, ext: 0.62, front: 0.72 }[z] || 0.85); setGains(); }
 function setGains() {
+  for (const z in ZONES) sun.setGain(z, gains[z], E(z));
   for (const m of all) {
     const g = gains[m.userData.zone], { kind, range, vcScale } = m.userData;
     if (kind === 'lm') m.lightMapIntensity = Math.PI * range * g;
     m.userData.uVc = m.userData.uVc || { value: 1 }; m.userData.uVc.value = Math.PI * (vcScale || 0) * g;
     if (m.userData.uRef) m.userData.uRef.value = Math.PI * 0.42;
-    m.envMapIntensity = envOn * g / ZONES[m.userData.zone].e;
+    m.envMapIntensity = envOn * g / E(m.userData.zone);
   }
   for (const b of basics) b.mat.color.copy(b.base).multiplyScalar(gains[b.zone]);
   if (greenery) greenery.gains(gains);
@@ -138,7 +143,7 @@ export async function loadWorld(renderer, onProgress) {
         mat = m.material.clone(); mat.name = m.material.name;
         for (const t of ['map', 'normalMap']) if (mat[t]) mat[t].anisotropy = aniso;
         patch(mat, zone, kind, meta.vertex[name]); tune(mat); if (zone === 'front' && mat.name === 'speck') mat.color.multiplyScalar(0.5);
-        if (kind === 'lm') { mat.lightMap = lm[name]; mat.userData.range = meta.lights[name]; }
+        if (kind === 'lm') { mat.lightMap = lm[name]; mat.userData.range = meta.lights[name]; mat.userData.lm = name; }
         cache.set(key, mat);
       }
       const o = new THREE.Mesh(geo, mat); o.name = name + ':' + mat.name; o.userData = { zone, src: z0, mat: mat.name, kind };
@@ -186,11 +191,11 @@ function split(geo, patch) {
   return Object.entries(out).map(([z, idx]) => { const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(idx); g.boundingSphere = null; return [z, g]; });
 }
 
-function capture(renderer, w) {
+function capture(renderer, w, size = () => 256, bounce = 0) {
   const pm = new THREE.PMREMGenerator(renderer), env = {}, was = { ...gains }, hide = [w.panes, w.water, ...w.mirrors].filter(o => o && o.visible);
-  hide.forEach(o => { o.visible = false; }); envOn = 0;
-  for (const z in ZONES) gains[z] = ZONES[z].e;
-  for (const z in ZONES) { applyGains(z, 1); env[z] = pm.fromScene(w.scene, 0, 0.05, 120, { size: 256, position: new THREE.Vector3(...ZONES[z].probe) }).texture; }
+  hide.forEach(o => { o.visible = false; }); envOn = bounce;
+  for (const z in ZONES) gains[z] = E(z);
+  for (const z in ZONES) { applyGains(z, 1); env[z] = pm.fromScene(w.scene, 0, 0.05, 120, { size: size(z), position: new THREE.Vector3(...ZONES[z].probe) }).texture; }
   envOn = 1; hide.forEach(o => { o.visible = true; }); Object.assign(gains, was); setEnv(w, env); setGains(); pm.dispose(); return env;
 }
 function setEnv(w, env) { for (const m of all) { if (!m.envMap) m.needsUpdate = true; m.envMap = env[m.userData.zone]; } w.env = env; }
@@ -232,12 +237,32 @@ function refresh(renderer, w, envs, level, doll) {
   if (on) mendLawn();
   for (const o of w.root.children) { if (OLD_PLANTS.test(o.name)) o.visible = !on && !(doll && o.userData.mat === 'roof'); if (o.userData.geo) o.geometry = o.userData.geo[on ? 1 : 0]; }
   for (const m of all) if (m.userData.maps) m.map = m.userData.maps[on ? 1 : 0];
+  const wasSunny = sunny; if (level < 3) shine(w, false);
   if (level >= 2 && !skins) skins = surfaces.createSurfaces(renderer, all, w.root, PHONE);
   w.loading = skins && skins.set(level >= 2);
+  if (level >= 3 && !skyLight) { skyFiles = skyFiles || sun.loadSky(renderer).then(s => { skyLight = s; }, e => { skyFiles = null; throw e; }); w.loading = Promise.all([w.loading, skyFiles]); }
+  if (level >= 3 && !w.loading) { if (!w.sun) w.sun = sun.createSun(renderer, w, greenery.leaf, PHONE); shine(w, true); }
   w.trees.visible = !doll && !on; if (greenery) greenery.root.visible = on;
-  if (on && !doll && !envs[1]) { greenery.all(); envs[1] = capture(renderer, w); } // reflections should show the new garden too
-  const env = on && envs[1] || envs[0]; if (env !== w.env) { setEnv(w, env); setGains(); }
+  if (on && !doll && !envs[1] && level < 3) { greenery.all(); if (wasSunny && skins) skins.set(false); envs[1] = capture(renderer, w); if (wasSunny && skins) skins.set(level >= 2); } // reflections should show the new garden too
+  // LEVEL 3: every room again in the new light, sharper, and with the old reflections in it so shiny things show in shiny things.
+  if (sunny && !doll && !envs[2]) { greenery.all(); w.sun.update(new THREE.Vector3(...ZONES.hall.probe), true); envs[2] = capture(renderer, w, z => PHONE || /^(ext|front)$/.test(z) ? 256 : 512, 0.7); }
+  const env = sunny && envs[2] || on && envs[1] || envs[0]; if (env !== w.env || sunny !== wasSunny) { setEnv(w, env); setGains(); }
 }
+
+// ---------- LEVEL 3: the sun ----------
+let skyLight = null, skyFiles = null;
+function shine(w, on) {
+  if (on === sunny) { if (on) mark(); return; }
+  sunny = on; w.sunny = on; w.sky.material.uniforms.uClear.value = on ? 1 : 0; mark(); greenery.sun(on);
+  for (const m of all) {
+    if (m.userData.lm && skyLight.maps[m.userData.lm]) { m.userData.lit = m.userData.lit || m.lightMap; m.lightMap = on ? skyLight.maps[m.userData.lm] : m.userData.lit; }
+    if (m.name === 'sheer') m.opacity = on ? 0.13 : 0.35;
+  }
+  for (const m of all) if (m.userData.lit) (on ? m.userData.lit : skyLight.maps[m.userData.lm]).dispose(); // only the set in use stays on the graphics card
+  for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'vc') { const d = o.userData, g = o.geometry; if (!d.colors) { const c = skyLight.vertex(o.name, g.attributes.color); d.colors = c ? [g.attributes.color, c] : []; } if (d.colors.length) g.setAttribute('color', d.colors[on ? 1 : 0]); }
+}
+// The switch lives in the material's defines, on top of whatever LEVEL 2 put there.
+function mark() { for (const m of all) if (m.userData.kind !== 'gl' && ('L3' in (m.defines || {})) !== sunny) { m.defines = { ...m.defines }; if (sunny) { m.defines.L3 = ''; if (PHONE) m.defines.LITE = ''; } else { delete m.defines.L3; delete m.defines.LITE; } m.needsUpdate = true; } }
 
 function pane(ax, p, a0, a1, y0, y1, sign) {
   const g = new THREE.PlaneGeometry(a1 - a0, y1 - y0), m = new THREE.Mesh(g);
@@ -298,14 +323,17 @@ function water(w) {
 
 function makeSky() {
   const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { uG: { value: 1 } },
+    side: THREE.BackSide, depthWrite: false, uniforms: { uG: { value: 1 }, uClear: { value: 0 } },
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }',
-    fragmentShader: /* glsl */`varying vec3 d; uniform float uG;
+    fragmentShader: /* glsl */`varying vec3 d; uniform float uG,uClear;
       float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
       float fb(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
       void main(){ vec3 r=normalize(d); float y=max(r.y,0.); vec2 q=r.xz/(y+.22)*1.3; float c=smoothstep(.34,.72,fb(q)); 
-        vec3 col=mix(mix(vec3(.86,.9,.93),vec3(.50,.66,.86),pow(y,.6)),vec3(.95,.96,.97),c*.85+.1); gl_FragColor=vec4(col*uG,1.);
+        vec3 col=mix(mix(vec3(.86,.9,.93),vec3(.50,.66,.86),pow(y,.6)),vec3(.95,.96,.97),c*.85+.1); 
+        if(uClear>0.){ float k=smoothstep(.46,.80,fb(q*.8+3.)); vec3 s=vec3(.276,.873,-.386); // LEVEL 3: a sunny sky, blue with a few light clouds, paler towards the sun
+          col=mix(mix(vec3(.80,.90,.98),vec3(.20,.42,.80),pow(y,.55)),vec3(1.12,1.10,1.06),k*.8)+vec3(.5,.44,.34)*pow(max(dot(r,s),0.),6.); }
+        gl_FragColor=vec4(col*uG,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

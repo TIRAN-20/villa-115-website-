@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './level.js';
+import * as sun from './sun.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const SMALL = 1; // render layer for fine detail that reflections skip
@@ -83,11 +84,11 @@ const STYLE = { helic: 'leaf', broad: 'leaf', pleat: 'leaf', slim: 'leaf', stem:
 // The bake cannot light new objects, so leaves use the same sun and sky as tools/scene.py,
 // scaled by how much of each reaches the area, plus light glowing through the blade.
 const SUN = V(.30, .95, -.42).normalize();
-function material(style, veins, gain, sky, haze, light) {
+function material(style, veins, gain, sky, haze, light, far) {
   return new THREE.ShaderMaterial({
     name: 'green:' + style, side: style === 'solid' || style === 'core' ? THREE.FrontSide : THREE.DoubleSide, clipping: true,
-    defines: { ...(style === 'leaf' && { LEAF: 1, VEINS: veins.toFixed(1) }), ...((style === 'solid' || style === 'core') && { SOLID: 1 }), ...(style === 'core' && { CORE: 1 }), ...(style === 'tree' && { TREE: 1 }) },
-    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN } },
+    defines: { ...(style === 'leaf' && { LEAF: 1, VEINS: veins.toFixed(1) }), ...((style === 'solid' || style === 'core') && { SOLID: 1 }), ...(style === 'core' && { CORE: 1 }), ...(style === 'tree' && { TREE: 1 }), ...(far && { FAR: 1 }) },
+    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN }, ...sun.uniforms() },
     vertexShader: /* glsl */`
       varying vec3 vN,vC,vW,vO; varying vec2 vUv;
       #include <clipping_planes_pars_vertex>
@@ -107,6 +108,7 @@ function material(style, veins, gain, sky, haze, light) {
       uniform float uGain,uSky,uHaze; uniform vec2 uLight; uniform vec3 uSun; varying vec3 vN,vC,vW,vO; varying vec2 vUv;
       #include <common>
       #include <clipping_planes_pars_fragment>
+      ${sun.PARS}
       void main(){
         #include <clipping_planes_fragment>
         vec3 N=normalize(vN), E=cameraPosition-vW, V=normalize(E), a=vC; float thin=1.;
@@ -120,13 +122,21 @@ function material(style, veins, gain, sky, haze, light) {
           vec3 g=vW*6.; float s1=sin(g.x*1.7+sin(g.y*2.3+g.z))*sin(g.y*1.9+sin(g.z*2.1+g.x))*sin(g.z*1.8+sin(g.x*2.2)); a*=.75+1.1*smoothstep(.0,.35,s1);
         #endif
         #ifdef LEAF
-          float x=abs(vUv.x-.5)*2., rib=1.-smoothstep(.03,.03+.05+fwidth(x),x); a*=mix(1.,.86,x*x);
+          float x=min(abs(vUv.x-.5)*2.,1.), rib=1.-smoothstep(.03,.03+.05+fwidth(x),x); a*=mix(1.,.86,x*x);
           float p=vUv.y*VEINS-x*3.2, aa=fwidth(p); if(VEINS>0.) a*=1.+.16*sin(p*6.2832)*(1.-smoothstep(.15,.5,aa));
           a=mix(a,a*1.5+vec3(.05,.07,.015),rib*.8); thin=1.-.6*rib;
           a=mix(a,vec3(.20,.12,.035),smoothstep(.955,1.,vUv.y)*.7);
         #endif
         float nl=dot(N,uSun), up=N.y*.5+.5;
         vec3 sky=mix(vec3(.24,.26,.17),vec3(.86,.95,1.08),smoothstep(0.,1.,up))*uLight.x, sun=vec3(.86,.81,.74)*uLight.y;
+        #ifdef L3
+          sky*=vec3(.90,1.,1.10); sun=uSunC*.3183;
+          #ifdef FAR
+            sun*=.62;
+          #else
+            sun*=sunAt(vW,N);
+          #endif
+        #endif
         vec3 c=a*(sky+sun*max(nl,0.));
         #ifndef SOLID
           vec3 through=a*vec3(1.35,1.25,.45)*thin; c+=through*(sun*(max(-nl,0.)*.75+.12)+uLight.x*vec3(.3,.33,.3)*(1.-up));
@@ -251,7 +261,7 @@ export function createGreenery(gains, lite) {
   const stats = { copies: 0, triangles: 0, draws: 0 };
   for (const [k, b] of buckets) {
     const [part, area] = k.split('|'), A = AREA[area], geo = P[part], n = b.c.length / 3, gain = G[A.zone] = G[A.zone] || { value: 1 };
-    const mesh = new THREE.InstancedMesh(geo, material(STYLE[part] || 'petal', VEINS[part] || 0, gain, sky, A.haze, A.light), n);
+    const mesh = new THREE.InstancedMesh(geo, material(STYLE[part] || 'petal', VEINS[part] || 0, gain, sky, A.haze, A.light, /Far|west|east/.test(area)), n);
     mesh.instanceMatrix.array.set(b.m); mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.c), 3); mesh.name = k; mesh.matrixAutoUpdate = false; mesh.computeBoundingSphere(); if (geo.userData.small || /Far|northNear|east|west/.test(area)) mesh.layers.set(SMALL);
     const g = areas[area] = areas[area] || new THREE.Group(); if (!g.parent) root.add(g); g.add(mesh);
     stats.copies += n; stats.draws++; stats.triangles += n * (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
@@ -265,7 +275,8 @@ export function createGreenery(gains, lite) {
   }
   const OUT = ['southNear', 'southFar', 'northNear', 'northFar', 'horizon', 'west', 'east'];
   return {
-    root, stats, areas,
+    root, stats, areas, leaf: [P.spray, P.palm],
+    sun(on) { root.traverse(o => { const m = o.material; if (m && ('L3' in m.defines) !== on) { if (on) Object.assign(m.defines, { L3: 1, ...(lite && { LITE: 1 }) }); else delete m.defines.L3; m.needsUpdate = true; } }); },
     gains(g) { for (const z in G) G[z].value = g[z]; sky.value = g.court * .42; },
     // Only draw what the current room can see; walls hide the rest.
     cull(zone, x, doll) {
