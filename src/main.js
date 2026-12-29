@@ -171,6 +171,7 @@ let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.clas
 // Freeze the tour at one exact moment and draw it: { at: 'pool' } | { photo: 6 } | { doll: true } | { x, z, yaw, pitch, fov }, plus level and time.
 async function still(o = {}) {
   frozen = true; if (o.level !== undefined) setLevel(o.level);
+  if (world.loading) await world.loading.then(() => world.refresh(getLevel(), mode === 'doll'));
   if (o.photo !== undefined) { const s = SHOTS.find(s => s.id === +o.photo); if (!s) throw new Error('No photo ' + o.photo); setMode('photo'); openShot(s); }
   else if (o.doll) { setMode('walk'); setMode('doll'); orbit.autoRotate = false; }
   else { const s = o.at ? SPOTS.find(s => s.id === o.at) : { p: [o.x, 0, o.z], yaw: o.yaw || 0, pitch: o.pitch || 0, fov: o.fov }; if (!s) throw new Error('No stop ' + o.at); setMode('walk'); place(s); }
@@ -204,7 +205,8 @@ function frame(t) {
   world = await loadWorld(renderer, v => { $('#bar').value = v * 0.96; });
   world.solid = world.root.children.filter(o => o.isMesh && o.userData.kind === 'lm' && !/ceil/.test(o.userData.mat)); 
   renderer.toneMappingExposure = 1; world.capture(); world.finish(); for (const r of [world.water, ...world.mirrors]) r.getReflectionCamera(camera).layers.set(0);
-  onLevel(() => { const on = hdr(); world.setHDR(on); world.refresh(on ? getLevel() : 0, mode === 'doll'); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
+  const refresh = () => world.refresh(hdr() ? getLevel() : 0, mode === 'doll');
+  onLevel(() => { const on = hdr(); world.setHDR(on); refresh(); if (world.loading) world.loading.then(() => { refresh(); wake(4); }, e => console.warn('LEVEL 2 surfaces did not load:', e)); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
   planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
   const start = SPOTS.find(s => s.id === (params.get('at') || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }

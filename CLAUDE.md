@@ -9,6 +9,8 @@ Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run bu
 - `src/post.js`: the tone curve and the HDR path. New full-screen passes go between its two steps
 - `src/greenery.js`: LEVEL 1 plants, trees and grass, all instanced and seeded. `AREA` sets light and haze; `cull` picks what each room can see
 - `src/edges.js`: rounds hard edges and closes gaps between wall panels, keeping lightmap UVs. `order` in `src/world.js` stops walls speckling through each other
+- `src/surfaces.js`: LEVEL 2 materials. The table at the top picks maps and strengths for each material; the shader parts sit behind `#ifdef L2`. Nothing downloads below LEVEL 2
+- `tools/pbr.py`: makes the maps in `public/assets/pbr/` (relief, roughness, occlusion, and a new colour picture where the old one was mirrored or too flat). Check patterns and sizes against `public/photos/`
 - `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
 - `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
 

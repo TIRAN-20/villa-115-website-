@@ -5,6 +5,7 @@ import { ROOMS, H } from './villa.js';
 import { untone } from './post.js';
 import { createGreenery } from './greenery.js';
 import { roundEdges, closeGaps } from './edges.js';
+import * as surfaces from './surfaces.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -38,7 +39,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind };
+  mat.userData = { zone, kind, u2: surfaces.uniforms(zone) };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -48,7 +49,7 @@ function patch(mat, zone, kind, vcScale) {
     u.uProbe = { value: new THREE.Vector3(...z.probe) };
     const b = z.box || [-1e4, -1e4, -1e4, 1e4, 1e4, 1e4];
     u.uB0 = { value: new THREE.Vector3(b[0], b[1], b[2]) }; u.uB1 = { value: new THREE.Vector3(b[3], b[4], b[5]) };
-    u.uTime = time;
+    u.uTime = time; Object.assign(u, mat.userData.u2);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform vec3 uProbe,uB0,uB1; uniform vec3 uWB; uniform float uVc,uRef;${pool ? POOL_GLSL : ''}`);
@@ -62,7 +63,7 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <envmap_physical_pars_fragment>', env);
     // Diffuse comes only from the path-traced bake; probes add specular, dimmed where the bake is dark.
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
-      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
+      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
     if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
@@ -75,7 +76,7 @@ function patch(mat, zone, kind, vcScale) {
         diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.+.5*caustic(vWP.xz*2.6+vWP.y*1.7)),under); }`);
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
     f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>');
-    s.fragmentShader = f;
+    s.fragmentShader = surfaces.fragment(f); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
   mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
   mat.userData.vcScale = vcScale;
@@ -104,7 +105,7 @@ function setGains() {
   for (const b of basics) b.mat.color.copy(b.base).multiplyScalar(gains[b.zone]);
   if (greenery) greenery.gains(gains);
 }
-let greenery = null, envOn = 1;
+let greenery = null, skins = null, envOn = 1; const PHONE = matchMedia('(pointer: coarse)').matches;
 export const gainOf = z => gains[z];
 
 const unlit = (mat, zone, k = 1) => { basics.push({ mat, zone, base: mat.color.clone().multiplyScalar(k) }); return mat; };
@@ -221,7 +222,7 @@ function order(zone, near, on, w) {
 function refresh(renderer, w, envs, level, doll) {
   const on = level >= 1;
   if (on && !greenery) {
-    greenery = w.greenery = createGreenery(gains, matchMedia('(pointer: coarse)').matches); w.scene.add(greenery.root); greenery.gains(gains);
+    greenery = w.greenery = createGreenery(gains, PHONE); w.scene.add(greenery.root); greenery.gains(gains);
     for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'lm') { const n = o.userData.mat, g = ROUND[n] ? roundEdges(o.geometry, ROUND[n]) : PANELS.test(n) ? closeGaps(o.geometry, 0.0015) : null; if (g) o.userData.geo = [o.geometry, g]; }
   }
   if (on && !w.seal) { // the front door leaf leaves a hairline of daylight around it: a dark seal inside its thickness hides it
@@ -231,6 +232,8 @@ function refresh(renderer, w, envs, level, doll) {
   if (on) mendLawn();
   for (const o of w.root.children) { if (OLD_PLANTS.test(o.name)) o.visible = !on && !(doll && o.userData.mat === 'roof'); if (o.userData.geo) o.geometry = o.userData.geo[on ? 1 : 0]; }
   for (const m of all) if (m.userData.maps) m.map = m.userData.maps[on ? 1 : 0];
+  if (level >= 2 && !skins) skins = surfaces.createSurfaces(renderer, all, w.root, PHONE);
+  w.loading = skins && skins.set(level >= 2);
   w.trees.visible = !doll && !on; if (greenery) greenery.root.visible = on;
   if (on && !doll && !envs[1]) { greenery.all(); envs[1] = capture(renderer, w); } // reflections should show the new garden too
   const env = on && envs[1] || envs[0]; if (env !== w.env) { setEnv(w, env); setGains(); }
