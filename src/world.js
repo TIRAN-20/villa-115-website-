@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ROOMS, H } from './villa.js';
+import { untone } from './post.js';
+import { createGreenery } from './greenery.js';
+import { roundEdges, closeGaps } from './edges.js';
+import * as surfaces from './surfaces.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -35,7 +39,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind };
+  mat.userData = { zone, kind, u2: surfaces.uniforms(zone) };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -45,7 +49,7 @@ function patch(mat, zone, kind, vcScale) {
     u.uProbe = { value: new THREE.Vector3(...z.probe) };
     const b = z.box || [-1e4, -1e4, -1e4, 1e4, 1e4, 1e4];
     u.uB0 = { value: new THREE.Vector3(b[0], b[1], b[2]) }; u.uB1 = { value: new THREE.Vector3(b[3], b[4], b[5]) };
-    u.uTime = time;
+    u.uTime = time; Object.assign(u, mat.userData.u2);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform vec3 uProbe,uB0,uB1; uniform vec3 uWB; uniform float uVc,uRef;${pool ? POOL_GLSL : ''}`);
@@ -59,7 +63,7 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <envmap_physical_pars_fragment>', env);
     // Diffuse comes only from the path-traced bake; probes add specular, dimmed where the bake is dark.
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
-      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
+      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
     if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
@@ -72,7 +76,7 @@ function patch(mat, zone, kind, vcScale) {
         diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.+.5*caustic(vWP.xz*2.6+vWP.y*1.7)),under); }`);
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
     f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>');
-    s.fragmentShader = f;
+    s.fragmentShader = surfaces.fragment(f); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
   mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
   mat.userData.vcScale = vcScale;
@@ -96,10 +100,12 @@ function setGains() {
     if (kind === 'lm') m.lightMapIntensity = Math.PI * range * g;
     m.userData.uVc = m.userData.uVc || { value: 1 }; m.userData.uVc.value = Math.PI * (vcScale || 0) * g;
     if (m.userData.uRef) m.userData.uRef.value = Math.PI * 0.42;
-    m.envMapIntensity = g / ZONES[m.userData.zone].e;
+    m.envMapIntensity = envOn * g / ZONES[m.userData.zone].e;
   }
   for (const b of basics) b.mat.color.copy(b.base).multiplyScalar(gains[b.zone]);
+  if (greenery) greenery.gains(gains);
 }
+let greenery = null, skins = null, envOn = 1; const PHONE = matchMedia('(pointer: coarse)').matches;
 export const gainOf = z => gains[z];
 
 const unlit = (mat, zone, k = 1) => { basics.push({ mat, zone, base: mat.color.clone().multiplyScalar(k) }); return mat; };
@@ -147,9 +153,15 @@ export async function loadWorld(renderer, onProgress) {
   const trees = makeTrees(await bd); scene.add(trees);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 48).rotateX(-Math.PI / 2), unlit(new THREE.MeshBasicMaterial({ color: 0x56633f }), 'front', 0.5)); ground.position.y = -3.34; scene.add(ground);
   // Inner faces of the walls: dark section fill in the dollhouse, wall-coloured backing for hairline joints otherwise.
-  caps.section = on => { capMat.color.set(on ? 0x3a3f38 : 0x8d8983); solid.visible = on; }; caps.section(false);
+  // These colours skip tone mapping, so in the HDR path they are stored pre-inverted.
+  let cut = false, hdr = false; const flat = hex => { const c = new THREE.Color(hex); return hdr ? untone(c) : c; };
+  caps.section = on => { cut = on; capMat.color.copy(flat(on ? 0x3a3f38 : 0x8d8983)); solid.material.color.copy(flat(0x3a3f38)); solid.visible = on; scene.background = on ? flat(0xc9d0cb) : null; }; caps.section(false); caps.mat = capMat;
   const world = { scene, root, door, sky, trees, ground, caps, groups, meta, panes: null, mirrors: [], water: null };
-  world.capture = () => capture(renderer, world);
+  world.capture = () => { envs[0] = capture(renderer, world); };
+  const envs = []; world.order = (zone, near, on) => order(zone, near, on, world); world.refresh = (level, doll) => refresh(renderer, world, envs, level, doll);
+  // HDR path on or off. Dithering belongs in the final 8-bit step, so the materials stop doing it.
+  // Transparency blends in linear light there, so the sheers need less opacity to look as see-through.
+  world.setHDR = on => { if (on === hdr) return; hdr = on; caps.section(cut); for (const m of all) { m.dithering = !on; if (m.name === 'sheer') m.opacity = on ? 0.35 : 0.72; m.needsUpdate = true; } };
   world.finish = () => { glass(world); mirrors(world); water(world); };
   return world;
 }
@@ -175,11 +187,56 @@ function split(geo, patch) {
 }
 
 function capture(renderer, w) {
-  const pm = new THREE.PMREMGenerator(renderer), env = {};
+  const pm = new THREE.PMREMGenerator(renderer), env = {}, was = { ...gains }, hide = [w.panes, w.water, ...w.mirrors].filter(o => o && o.visible);
+  hide.forEach(o => { o.visible = false; }); envOn = 0;
   for (const z in ZONES) gains[z] = ZONES[z].e;
   for (const z in ZONES) { applyGains(z, 1); env[z] = pm.fromScene(w.scene, 0, 0.05, 120, { size: 256, position: new THREE.Vector3(...ZONES[z].probe) }).texture; }
-  for (const m of all) { m.envMap = env[m.userData.zone]; m.needsUpdate = true; }
-  w.env = env; pm.dispose();
+  envOn = 1; hide.forEach(o => { o.visible = true; }); Object.assign(gains, was); setEnv(w, env); setGains(); pm.dispose(); return env;
+}
+function setEnv(w, env) { for (const m of all) { if (!m.envMap) m.needsUpdate = true; m.envMap = env[m.userData.zone]; } w.env = env; }
+
+// ---------- LEVEL 1: new greenery, rounded edges, no gaps between panels ----------
+const OLD_PLANTS = /^vc_(court:(blade|fern|orange)|ext:(blade|fern|roof)|front:(blade|vine))$/;
+const ROUND = { micro: 0.007, border: 0.006, conc: 0.008, teak: 0.003, oak: 0.003, speck: 0.007, plinth: 0.008 }, PANELS = /^(wall|ceil|tileA|tileB)$/;
+// The lawn photo caught a strip of paving at its top and bottom, which repeats like stepping stones. Paint grass over it.
+let lawn = null;
+function mendLawn() {
+  if (lawn) return; const mats = all.filter(m => m.name === 'grass' && m.map), src = mats[0].map, img = src.image, W = img.width, H = img.height;
+  const c = document.createElement('canvas'), t = document.createElement('canvas'); c.width = t.width = W; c.height = t.height = H; const g = c.getContext('2d'), q = t.getContext('2d'); g.drawImage(img, 0, 0);
+  const band = H * 0.13, fade = H * 0.05; q.drawImage(img, 0, H * 0.2, W, band + fade, 0, 0, W, band + fade); q.globalCompositeOperation = 'destination-in';
+  const k = q.createLinearGradient(0, band, 0, band + fade); k.addColorStop(0, '#000'); k.addColorStop(1, '#0000'); q.fillStyle = k; q.fillRect(0, 0, W, H);
+  g.drawImage(t, 0, 0); g.save(); g.translate(0, H); g.scale(1, -1); g.drawImage(t, 0, 0); g.restore();
+  lawn = src.clone(); lawn.source = new THREE.TextureSource(c); lawn.needsUpdate = true; for (const m of mats) m.userData.maps = [m.map, lawn];
+}
+// Walls end exactly on the face of the next room's wall and speckle through it. From LEVEL 1, everything outside the room
+// you are in is drawn a hair further back: first its neighbours, then the other rooms, last the backing inside the walls.
+let ordered = '';
+const OUTSIDE = ['court', 'ext', 'front'], MIDDLE = ['hall', 'corr'];
+function order(zone, near, on, w) {
+  const key = on ? zone + near : ''; if (key === ordered) return; ordered = key;
+  const out = OUTSIDE.includes(zone), push = (m, k) => { m.polygonOffset = k > 0; m.polygonOffsetFactor = k * (!out && /^(wall|stucco|tileA|tileB)$/.test(m.name) ? 1 : 0); m.polygonOffsetUnits = k * 300 * near / 0.05; }; // depth steps shrink as the near plane moves out
+  const rank = z => z === zone ? 0 : out ? (OUTSIDE.includes(z) ? 1 : MIDDLE.includes(z) ? 2 : 3) : MIDDLE.includes(z) ? 1 : 2;
+  for (const m of all) if (m.userData.kind !== 'gl') push(m, on ? rank(m.userData.zone) + (m.userData.zone === 'hall' && m.name === 'floor' ? 2 : 0) : 0); // the hallway floor wins where both cover its threshold
+  push(w.caps.mat, on ? 4 : 0); if (w.seal) push(w.seal.material, on ? 4 : 0);
+}
+function refresh(renderer, w, envs, level, doll) {
+  const on = level >= 1;
+  if (on && !greenery) {
+    greenery = w.greenery = createGreenery(gains, PHONE); w.scene.add(greenery.root); greenery.gains(gains);
+    for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'lm') { const n = o.userData.mat, g = ROUND[n] ? roundEdges(o.geometry, ROUND[n]) : PANELS.test(n) ? closeGaps(o.geometry, 0.0015) : null; if (g) o.userData.geo = [o.geometry, g]; }
+  }
+  if (on && !w.seal) { // the front door leaf leaves a hairline of daylight around it: a dark seal inside its thickness hides it
+    w.seal = new THREE.Mesh(new THREE.PlaneGeometry(1.059, 2.367), new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide })); w.seal.position.set(0.5225, 1.1885, 0); w.door.add(w.seal);
+  }
+  if (w.seal) w.seal.visible = on;
+  if (on) mendLawn();
+  for (const o of w.root.children) { if (OLD_PLANTS.test(o.name)) o.visible = !on && !(doll && o.userData.mat === 'roof'); if (o.userData.geo) o.geometry = o.userData.geo[on ? 1 : 0]; }
+  for (const m of all) if (m.userData.maps) m.map = m.userData.maps[on ? 1 : 0];
+  if (level >= 2 && !skins) skins = surfaces.createSurfaces(renderer, all, w.root, PHONE);
+  w.loading = skins && skins.set(level >= 2);
+  w.trees.visible = !doll && !on; if (greenery) greenery.root.visible = on;
+  if (on && !doll && !envs[1]) { greenery.all(); envs[1] = capture(renderer, w); } // reflections should show the new garden too
+  const env = on && envs[1] || envs[0]; if (env !== w.env) { setEnv(w, env); setGains(); }
 }
 
 function pane(ax, p, a0, a1, y0, y1, sign) {

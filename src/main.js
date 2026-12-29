@@ -4,27 +4,24 @@ import { loadWorld, applyGains, dollGains, time, zoneAt, ZONES } from './world.j
 import { heightAt, nearest, path, clear } from './nav.js';
 import { SPOTS, SHOTS } from './villa.js';
 import { drawPlan } from './plan.js';
+import { getLevel, setLevel, onLevel } from './level.js';
+import { installToneMapping, createPost } from './post.js';
 
 const $ = s => document.querySelector(s), canvas = $('#view'), EYE = 1.55, rad = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, params = new URLSearchParams(location.search);
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
 catch { $('#enter').textContent = 'WebGL is not available'; throw new Error('WebGL unavailable'); }
-renderer.toneMapping = THREE.CustomToneMapping;
-// Filmic shoulder on luminance-weighted channels: keeps mid-tone colour, rolls highlights off gently.
-THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
-vec3 CustomToneMapping( vec3 color ) {
-  color*=toneMappingExposure; vec3 c=color*(1.+color*.12)/(1.+color*.86)*1.08; float l=max(max(color.r,color.g),color.b);
-  float m=l*(1.+l*.12)/(1.+l*.86)*1.08; vec3 h=color/max(l,1e-4)*m; c=clamp(mix(c,h,.45),0.,1.); vec3 d=pow(c,vec3(.4545)); return pow(mix(d,d*d*(3.-2.*d),.35),vec3(2.2)); }`);
+installToneMapping(renderer); const post = createPost(renderer);
 let dpr = Math.min(devicePixelRatio || 1, 2); renderer.setPixelRatio(dpr);
 
-const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 140); camera.rotation.order = 'YXZ';
+const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 140); camera.rotation.order = 'YXZ'; camera.layers.enable(1); // layer 1: fine detail that reflections skip
 const me = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 62 };
 let world, mode = 'walk', zone = 'hall', dirty = 3, orbit, shot = null, walkTo = null, tour = null, planUi, keys = {}, yawV = 0, pitchV = 0;
 const wake = (n = 3) => { dirty = Math.max(dirty, n); };
 
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; if (shot) layoutShot(); wake();
+  const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (shot) layoutShot(); wake();
 }
 const viewFov = () => { const a = camera.aspect; return a < 1 ? Math.min(82, me.fov * (1 + (1 - a) * 0.45)) : me.fov; };
 
@@ -104,6 +101,7 @@ canvas.addEventListener('wheel', e => { if (mode !== 'walk') return; e.preventDe
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || !world) return; const k = e.key.toLowerCase();
   if (k === 'escape' && mode !== 'walk') return setMode('walk');
+  if (/^[0-9]$/.test(k)) { setLevel(+k); return toast(`Level ${getLevel()}`); }
   if (e.target.matches && e.target.matches('[role=slider]')) return;
   if (/^(w|a|s|d|q|e|shift|arrow.*)$/.test(k)) { if (mode === 'tour' && k !== 'shift') setMode('walk'); if (mode !== 'walk') return; keys[k] = true; if (k.startsWith('arrow')) e.preventDefault(); wake(); }
 });
@@ -127,11 +125,12 @@ function doll(on) {
   const w = world; w.sky.visible = w.trees.visible = w.ground.visible = !on; w.caps.section(on); w.panes.visible = !on; w.mirrors.forEach(m => m.visible = false);
   for (const o of w.root.children) if (o.userData.src) o.visible = !(on && (o.userData.src === 'upper' || o.userData.mat === 'ceil' || o.userData.mat === 'roof'));
   renderer.clippingPlanes = on ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.35)] : [];
-  w.scene.background = on ? new THREE.Color(0xc9d0cb) : null; planUi.el.closest('#plan').style.visibility = on ? 'hidden' : '';
+  planUi.el.closest('#plan').style.visibility = on ? 'hidden' : '';
   if (on) {
     camera.near = 0.5; dollGains();
     orbit = new OrbitControls(camera, canvas); orbit.target.set(0.2, -0.2, -0.6); if (camera.aspect < 1) camera.position.set(17, 25, 0.5); else camera.position.set(6.5, 14.5, 11.5); camera.fov = 40; camera.updateProjectionMatrix(); orbit.maxPolarAngle = 1.35; orbit.minDistance = 5; orbit.maxDistance = 40; orbit.enableDamping = true; orbit.autoRotate = !calm; orbit.autoRotateSpeed = 0.5; orbit.addEventListener('start', () => { orbit.autoRotate = false; }); orbit.addEventListener('change', () => wake());
   } else { orbit.dispose(); orbit = null; camera.near = 0.05; }
+  w.refresh(hdr() ? getLevel() : 0, on);
 }
 
 function startTour() { tour = { i: -1, t: 0, wait: 0 }; nextStop(); }
@@ -165,41 +164,59 @@ function setSplit(p) { split = Math.max(0, Math.min(100, p)); const r = shot.rec
 
 // ---------- frame ----------
 const NAMES = { hall: 'Living & dining', corr: 'Hallway', bedA: 'Bedroom 1', bedB: 'Bedroom 2', bA: 'Bath 1', bB: 'Bath 2', court: 'Pool court', ext: 'Garden', front: 'Entrance' };
-let last = 0, slow = 0, doorA = 90, frames = 0;
+let last = 0, slow = 0, doorA = 90, frames = 0, frozen = false;
+const hdr = () => getLevel() > 0 && post.supported;
+function draw() { if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera); }
+let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
+// Freeze the tour at one exact moment and draw it: { at: 'pool' } | { photo: 6 } | { doll: true } | { x, z, yaw, pitch, fov }, plus level and time.
+async function still(o = {}) {
+  frozen = true; if (o.level !== undefined) setLevel(o.level);
+  if (world.loading) await world.loading.then(() => world.refresh(getLevel(), mode === 'doll'));
+  if (o.photo !== undefined) { const s = SHOTS.find(s => s.id === +o.photo); if (!s) throw new Error('No photo ' + o.photo); setMode('photo'); openShot(s); }
+  else if (o.doll) { setMode('walk'); setMode('doll'); orbit.autoRotate = false; }
+  else { const s = o.at ? SPOTS.find(s => s.id === o.at) : { p: [o.x, 0, o.z], yaw: o.yaw || 0, pitch: o.pitch || 0, fov: o.fov }; if (!s) throw new Error('No stop ' + o.at); setMode('walk'); place(s); }
+  yawV = pitchV = 0; keys = {}; hover = null; ring.visible = false; time.value = o.time || 0; wake(6);
+  await new Promise(done => { const f = () => dirty > 0 ? requestAnimationFrame(f) : done(); requestAnimationFrame(f); });
+  return shot ? shot.rect : null;
+}
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016), raw = t - last; last = t; if (document.hidden) return;
+  const dt = frozen ? 0 : Math.min(0.05, (t - last) / 1000 || 0.016), raw = t - last; last = t; if (document.hidden) return;
   if (mode === 'walk' || mode === 'tour') {
     stepTour(dt); if (stepWalk(dt)) wake();
     camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); const f = viewFov(); if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
     const z = zoneAt(me.x, me.z); if (z !== zone) { zone = z; planUi.room(z); } $('#where').textContent !== NAMES[zone] && ($('#where').textContent = NAMES[zone]);
-    if (applyGains(zone, 1 - Math.exp(-dt * 2.6))) wake();
+    if (applyGains(zone, frozen ? 1 : 1 - Math.exp(-dt * 2.6))) wake();
     planUi.me(me.x, me.z, me.yaw, camera.fov * camera.aspect);
     if (hover && !drag && !walkTo) { const h = pick(hover); hover = null; const n = h && h.face.normal.y > 0.6 && nearest(h.point.x, h.point.z, 0.25); ring.visible = !!n && Math.abs(heightAt(n.x, n.z) - h.point.y) < 0.12; if (ring.visible) ring.position.set(n.x, h.point.y + 0.012, n.z); wake(); }
     if (walkTo) ring.visible = false;
   } else if (orbit) orbit.update();
   const p = camera.position, near = mode !== 'doll' && mode !== 'photo' && Math.hypot(p.x - 6.1, p.z + 0.7) < 2.1, ta = near ? 176 : 90;
-  if (world.door && Math.abs(doorA - ta) > 0.1) { doorA += (ta - doorA) * (1 - Math.exp(-dt * 4)); world.door.rotation.y = doorA * rad; wake(); }
-  const wet = zone === 'court' || zone === 'hall' || mode === 'doll'; world.water.visible = mode !== 'doll' && wet; if (wet && !calm) { time.value += dt; wake(); }
+  if (world.door && Math.abs(doorA - ta) > 0.1) { doorA = frozen ? ta : doorA + (ta - doorA) * (1 - Math.exp(-dt * 4)); world.door.rotation.y = doorA * rad; wake(); }
+  const wet = zone === 'court' || zone === 'hall' || mode === 'doll'; world.water.visible = mode !== 'doll' && wet; if (wet && !calm && !frozen) { time.value += dt; wake(); }
+  if (world.greenery) { world.greenery.cull(zone, p.x, mode === 'doll'); world.order(zone, camera.near, world.greenery.root.visible && mode !== 'doll'); }
   for (const m of world.mirrors) m.visible = mode !== 'doll' && m.userData.zone === zone;
-  if (dirty > 0) { dirty--; renderer.render(world.scene, camera); frames++;
-    if (raw < 400 && frames > 60) { slow += raw > 28 ? 1 : -0.5; if (slow < 0) slow = 0; if (slow > 40 && dpr > 0.8 && !params.has('hq')) { dpr = Math.max(0.8, dpr * 0.8); renderer.setPixelRatio(dpr); slow = 0; resize(); } } }
+  if (dirty > 0) { dirty--; draw(); frames++;
+    if (!frozen && raw < 400 && frames > 60) { slow += raw > 28 ? 1 : -0.5; if (slow < 0) slow = 0; if (slow > 40 && dpr > 0.8 && !params.has('hq')) { dpr = Math.max(0.8, dpr * 0.8); renderer.setPixelRatio(dpr); slow = 0; resize(); } } }
 }
 
 // ---------- start ----------
 (async () => {
   resize(); addEventListener('resize', resize); if (matchMedia('(pointer: coarse)').matches) $('#hint').textContent = 'Drag to look around. Tap the floor to walk there.';
   world = await loadWorld(renderer, v => { $('#bar').value = v * 0.96; });
-  world.solid = world.root.children.filter(o => o.isMesh && o.userData.kind === 'lm' && !/ceil/.test(o.userData.mat)); world.scene.add(ring);
-  renderer.toneMappingExposure = 1; world.capture(); world.finish(); planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
+  world.solid = world.root.children.filter(o => o.isMesh && o.userData.kind === 'lm' && !/ceil/.test(o.userData.mat)); 
+  renderer.toneMappingExposure = 1; world.capture(); world.finish(); for (const r of [world.water, ...world.mirrors]) r.getReflectionCamera(camera).layers.set(0);
+  const refresh = () => world.refresh(hdr() ? getLevel() : 0, mode === 'doll');
+  onLevel(() => { const on = hdr(); world.setHDR(on); refresh(); if (world.loading) world.loading.then(() => { refresh(); wake(4); }, e => console.warn('LEVEL 2 surfaces did not load:', e)); (on ? post.overlay : world.scene).add(ring); if (!on) post.release(); wake(4); });
+  planUi = drawPlan($('#planSvg'), id => { if (mode === 'photo' || mode === 'doll') setMode('walk'); else if (mode === 'tour') setMode('walk'); visit(SPOTS.find(s => s.id === id)); });
   const start = SPOTS.find(s => s.id === (params.get('at') || location.hash.slice(1) || 'living')) || SPOTS[2]; place(start); zone = zoneAt(me.x, me.z); applyGains(zone, 1); planUi.room(zone);
   for (const s of SPOTS) { const b = document.createElement('button'); b.textContent = s.name; b.onclick = () => { if (mode === 'tour') setMode('walk'); document.querySelectorAll('#rooms button').forEach(q => q.removeAttribute('aria-current')); b.setAttribute('aria-current', 'true'); visit(s); }; $('#rooms').append(b); }
   for (const s of SHOTS) { const b = document.createElement('button'); b.dataset.id = s.id; b.innerHTML = `<img loading="lazy" src="photos/${String(s.id).padStart(2, '0')}s.jpg" alt="${s.t}">`; b.onclick = () => openShot(s); $('#shots').append(b); }
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   const planBtn = $('#planBtn'), setPlan = v => { $('#plan').hidden = !v; planBtn.setAttribute('aria-expanded', v); }; planBtn.onclick = () => setPlan($('#plan').hidden); if (innerWidth < 760) setPlan(false);
-  camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); renderer.render(world.scene, camera);
+  camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); draw();
   $('#bar').value = 1; const go1 = $('#enter'); go1.disabled = false; go1.textContent = 'Enter the villa'; renderer.setAnimationLoop(frame);
   go1.onclick = () => { $('#load').classList.add('gone'); setTimeout(() => $('#load').hidden = true, 900); canvas.focus(); setTimeout(() => $('#hint').style.opacity = 0, 9000); };
   if (params.has('skip')) { $('#load').hidden = true; }
-  window.__villa = { me, camera, world, renderer, setMode, openShot, SHOTS, SPOTS, place, go, visit, ZONES, setSplit, heightAt, wake, get zone() { return zone; }, get mode() { return mode; }, get walking() { return !!walkTo; }, get tour() { return tour; } };
+  window.__villa = { still, resume() { frozen = false; wake(); }, setLevel, get level() { return getLevel(); }, me, camera, world, renderer, setMode, openShot, SHOTS, SPOTS, place, go, visit, ZONES, setSplit, heightAt, wake, get zone() { return zone; }, get mode() { return mode; }, get walking() { return !!walkTo; }, get tour() { return tour; } };
   document.documentElement.dataset.ready = '1';
 })().catch(e => { console.error(e); $('#enter').textContent = 'The tour could not load. Reload to try again.'; });

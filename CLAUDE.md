@@ -1,0 +1,36 @@
+# Villa 115 tour
+
+Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run build` to build.
+
+## Where things are
+
+- `src/main.js`: camera, controls, modes, the frame loop (`frame` and `draw`), and `still()`, which freezes one exact moment
+- `src/world.js`: loads the model and lightmaps, patches the materials, makes glass, mirrors, water and sky
+- `src/post.js`: the tone curve and the HDR path. New full-screen passes go between its two steps
+- `src/greenery.js`: LEVEL 1 plants, trees and grass, all instanced and seeded. `AREA` sets light and haze; `cull` picks what each room can see
+- `src/edges.js`: rounds hard edges and closes gaps between wall panels, keeping lightmap UVs. `order` in `src/world.js` stops walls speckling through each other
+- `src/surfaces.js`: LEVEL 2 materials. The table at the top picks maps and strengths for each material; the shader parts sit behind `#ifdef L2`. Nothing downloads below LEVEL 2
+- `tools/pbr.py`: makes the maps in `public/assets/pbr/` (relief, roughness, occlusion, and a new colour picture where the old one was mirrored or too flat). Check patterns and sizes against `public/photos/`
+- `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
+- `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
+
+## Graphics upgrade rules
+
+- Every visual upgrade sits behind LEVEL (0 to 9). LEVEL n shows upgrades 1 to n. LEVEL 0 must stay pixel-identical to the original look.
+- LEVEL 0 draws straight to the screen. From LEVEL 1 the scene is drawn in linear HDR (half float, 4x MSAA) and tone mapped once, at the end.
+- In the HDR path, anything marked `toneMapped: false` still goes through the final tone mapping. Use `untone()` for its colour, or put it in `post.overlay`.
+- Never use `Math.random` or the clock directly for visuals. Use `rng(seed)` and `time`.
+- The tour only redraws when `wake()` is called. Wake it only for effects that are really moving.
+- Don't change controls, camera positions, room sizes, the floor plan or where things stand.
+- Walk, Dollhouse, Guided tour and Compare photos must all keep working.
+- Compare photos always shows clean daylight: no evening, rain, mist or film effects.
+- This is a real rental. Never add furniture, rooms, views or features it doesn't have.
+- Aim for 60 fps on a laptop and 30 on a phone. Use a lighter version on phones.
+- Respect the visitor's "reduced motion" setting (`calm` in `src/main.js`).
+
+## After each LEVEL
+
+1. Run `npm run shot -- --at check --level OLD,NEW --sheet`. `check` is living, kitchen, pool, bed1, bath1, garden, arrive.
+2. Look at both pictures yourself. If a stranger couldn't see the difference in half a second, make it stronger.
+3. If anything else changed, fix it. Check that LEVEL 0 did not change.
+4. Show both to the user.
