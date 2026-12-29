@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { ROOMS, H } from './villa.js';
+import { untone } from './post.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -147,9 +148,14 @@ export async function loadWorld(renderer, onProgress) {
   const trees = makeTrees(await bd); scene.add(trees);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 48).rotateX(-Math.PI / 2), unlit(new THREE.MeshBasicMaterial({ color: 0x56633f }), 'front', 0.5)); ground.position.y = -3.34; scene.add(ground);
   // Inner faces of the walls: dark section fill in the dollhouse, wall-coloured backing for hairline joints otherwise.
-  caps.section = on => { capMat.color.set(on ? 0x3a3f38 : 0x8d8983); solid.visible = on; }; caps.section(false);
+  // These colours skip tone mapping, so in the HDR path they are stored pre-inverted.
+  let cut = false, hdr = false; const flat = hex => { const c = new THREE.Color(hex); return hdr ? untone(c) : c; };
+  caps.section = on => { cut = on; capMat.color.copy(flat(on ? 0x3a3f38 : 0x8d8983)); solid.material.color.copy(flat(0x3a3f38)); solid.visible = on; scene.background = on ? flat(0xc9d0cb) : null; }; caps.section(false);
   const world = { scene, root, door, sky, trees, ground, caps, groups, meta, panes: null, mirrors: [], water: null };
   world.capture = () => capture(renderer, world);
+  // HDR path on or off. Dithering belongs in the final 8-bit step, so the materials stop doing it.
+  // Transparency blends in linear light there, so the sheers need less opacity to look as see-through.
+  world.setHDR = on => { if (on === hdr) return; hdr = on; caps.section(cut); for (const m of all) { m.dithering = !on; if (m.name === 'sheer') m.opacity = on ? 0.35 : 0.72; m.needsUpdate = true; } };
   world.finish = () => { glass(world); mirrors(world); water(world); };
   return world;
 }

@@ -22,6 +22,18 @@ npm run dev
 - **Compare photos** (18 listing photos): puts the 3D camera where the photographer stood and lets you wipe between the listing photo and the model.
 - **Plan**: a floor plan drawn from the same measurements. Select a room to go there.
 
+## Visual levels
+
+Every graphics upgrade sits behind one number, LEVEL. Press 0 to 9 while the tour is open, or add `?level=N` to the address. 0 is the original look and the default.
+
+To save frozen screenshots into `shots/` (needs Playwright):
+
+```bash
+npm run shot -- --at pool --level 0,1 --sheet
+```
+
+`tools/shot.mjs` lists the other options.
+
 ## How accurate it is
 
 There is no published floor plan, so the layout was measured from the listing photos:
