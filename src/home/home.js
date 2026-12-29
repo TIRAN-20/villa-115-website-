@@ -80,7 +80,7 @@ let line = null;
 function day(i) {
   const d = DAYS[i], panel = $('#dayPanel'); panel.setAttribute('aria-labelledby', `d${i}`);
   panel.innerHTML = `<article class="dayCard"><img src="photos/${d.photo}.jpg" width="1440" height="1080" alt="${d.alt}"><div><p class="mono">Day ${i + 1} of 3</p><h3>${d.title}</h3><p>${d.text}</p><dl>${d.stats.map(([k, v]) => `<div><dt class="mono">${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></article>
-  <ol class="line">${d.stops.map(([t, n, x, g]) => `<li><time>${t}</time><h3>${n}</h3><p>${x}</p><div class="tags">${g.map(q => `<span class="mono">${q}</span>`).join('')}</div></li>`).join('')}</ol>`;
+  <ol class="line">${d.stops.map(([t, n, x, g]) => `<li><time>${t}</time><h3>${n}</h3><p>${x}</p><p class="mono tags">${g.join(' · ')}</p></li>`).join('')}</ol>`;
   line = panel.querySelector('.line'); progress();
 }
 function progress() {
@@ -106,8 +106,8 @@ const V = { x: -10.2, y: -6.3, w: 21, h: 11.6 };
     + [[-.25, .05, -1.31, 0], [-2.7, -2.5, -.86, .17], [-2.7, -2.5, .37, 1.2], [-2.7, -2.5, -2.23, -1.37], [-2.7, -2.5, -4.58, -3.76], [5.95, 6.25, -1.31, -.16], [.28, 5.57, -.02, .22], [-7, -6.7, -3.75, -2.05], [-7, -6.2, -.55, 1.85]].map(d => r(...d, '#d9cfb6')).join('')
     + r(3.256, 6.02, -4.32, -1.29, '#b8794f') + r(3.45, 5.85, -4.15, -1.5, '#cfcabb') + r(3.45, 4.1, -4.15, -1.5, '#ebe7da', .1) + r(3.45, 5.85, -4.15, -3.5, '#ebe7da', .1)
     + r(0, .62, -4.32, -1.5, '#d9b9a2') + r(1.585, 2.44, -4.32, -1.48, '#fff', .05, 'stroke="#c9c1ac" stroke-width=".05"') + [-3.95, -3.25, -2.55, -1.85].map(z => r(2.55, 2.95, z - .22, z + .22, '#b8794f', .1)).join('')
-    + r(1.35, 5.88, 1.01, 3.25, '#eef0e4', .06) + r(1.55, 5.68, 1.21, 3.05, '#13857d', .04)
-    + [1.6, 2.13, 2.66].map((z, i) => `<path class="flow" d="M1.8 ${z}H5.45" stroke="#8fe0d5" stroke-width=".045" stroke-dasharray=".55 .65" stroke-dashoffset="${i * .4}" stroke-linecap="round" opacity=".7"/>`).join('')
+    + r(1.35, 5.88, 1.01, 3.25, '#eef0e4', .06) + r(1.55, 5.68, 1.21, 3.05, '#8bbdb0', .04)
+    + Array.from({ length: 60 }, (_, i) => { const u = i % 12, v = Math.floor(i / 12), c = (i * 7 + v * 5) % 11; return r(1.57 + u * .3425, 1.8825 + u * .3425, 1.23 + v * .364, 1.564 + v * .364, c < 2 ? '#0d5c5a' : c < 5 ? '#2f9189' : '#17807a', .02); }).join('')
     + [1.9, 2.6, 3.3, 4.0, 4.7, 5.4].map((x, i) => tree(x, 3.8, i % 2 ? .3 : .24)).join('')
     + bed(-5.62, -3.8, 1.15, 3.25) + bed(-6.22, -4.4, -3.23, -1.13)
     + [[-9.5, -5.3, .7], [-7.8, -4.6, .5], [-9.3, -2.9, .5], [-9.6, 1.4, .6], [-7.8, 2.6, .5], [-9.2, 4.2, .75], [9.9, -2.6, .8], [8.8, 1.4, .6], [10, 3.4, .75], [9.2, -.6, .4]].map(q => tree(...q)).join('')

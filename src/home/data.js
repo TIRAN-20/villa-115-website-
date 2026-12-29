@@ -39,15 +39,15 @@ export const DAYS = [
 
 // x and z are metres in the 3D model; `at` is the matching stop in the tour.
 export const PINS = [
-  { at: 'pool', x: 3.6, z: 2.15, name: 'Plunge pool', tag: 'Swim', text: 'About four metres long, with steps at one end.' },
-  { at: 'lounge', x: 4.65, z: -2.8, name: 'Sunken lounge', tag: 'Rest', text: 'Four steps down, with an L-shaped sofa and a TV.' },
-  { at: 'kitchen', x: 2.0, z: -2.9, name: 'Kitchen and island', tag: 'Eat', text: 'Four seats, an induction hob, a microwave and a fridge.' },
-  { at: 'bed1', x: -4.75, z: -3.1, name: 'Bedroom one', tag: 'Sleep', text: 'King bed, cane wardrobe and doors to the garden.' },
-  { at: 'bath1', x: -1.42, z: -4.15, name: 'Bath one', tag: 'Wash', text: 'Rain shower and a floating vanity.' },
-  { at: 'bed2', x: -4.5, z: 1.15, name: 'Bedroom two', tag: 'Sleep', text: 'The mirror of the first, also with a king bed.' },
-  { at: 'bath2', x: -1.34, z: 1.3, name: 'Bath two', tag: 'Wash', text: 'The second bathroom, beside the pool court.' },
-  { at: 'garden', x: -8.4, z: -0.6, name: 'Garden', tag: 'Green', text: 'A strip of lawn and ferns behind both bedrooms.' },
-  { at: 'entry', x: 7.3, z: -0.7, name: 'Front door', tag: 'Arrive', text: 'The villa has its own entrance, up the stone steps.' },
+  { at: 'pool', x: 3.6, z: 2.15, name: 'Plunge pool', tag: 'Swim', text: 'About four metres long, with steps at one end' },
+  { at: 'lounge', x: 4.65, z: -2.8, name: 'Sunken lounge', tag: 'Rest', text: 'Four steps down, with an L-shaped sofa and a TV' },
+  { at: 'kitchen', x: 2.0, z: -2.9, name: 'Kitchen and island', tag: 'Eat', text: 'Four seats, an induction hob, a microwave and a fridge' },
+  { at: 'bed1', x: -4.75, z: -3.1, name: 'Bedroom one', tag: 'Sleep', text: 'King bed, cane wardrobe and doors to the garden' },
+  { at: 'bath1', x: -1.42, z: -4.15, name: 'Bath one', tag: 'Wash', text: 'Rain shower and a floating vanity' },
+  { at: 'bed2', x: -4.5, z: 1.15, name: 'Bedroom two', tag: 'Sleep', text: 'The mirror of the first, also with a king bed' },
+  { at: 'bath2', x: -1.34, z: 1.3, name: 'Bath two', tag: 'Wash', text: 'The second bathroom, beside the pool court' },
+  { at: 'garden', x: -8.4, z: -0.6, name: 'Garden', tag: 'Green', text: 'A strip of lawn and ferns behind both bedrooms' },
+  { at: 'entry', x: 7.3, z: -0.7, name: 'Front door', tag: 'Arrive', text: 'The villa has its own entrance, up the stone steps' },
 ];
 
 // Colombo long-term monthly averages, rounded: high °C, low °C, rain mm, rainy days.
