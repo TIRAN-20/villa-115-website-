@@ -1,6 +1,17 @@
-# Villa 115: 3D tour
+# Villa 115 website
 
-A walkable 3D model of Villa 115 (Nugegoda, Sri Lanka) that runs in the browser with [three.js](https://threejs.org).
+The website for Villa 115 (Nugegoda, Sri Lanka): a homepage (`index.html`) and a walkable 3D tour (`tour.html`) that runs in the browser with [three.js](https://threejs.org).
+
+## Edit the homepage
+
+| To change | Edit |
+| --- | --- |
+| WhatsApp number, email, Airbnb link, maximum guests | `src/home/config.js` |
+| Three-day plans, floor plan notes, weather | `src/home/data.js` |
+| Headlines, room cards, other text | `index.html` |
+| Colours, fonts, layout | `src/home/home.css` |
+
+The enquiry form sends nothing until a WhatsApp number or email is set in `config.js`. Link straight to a room in the tour with `tour.html#pool` (room ids are in `SPOTS` in `src/villa.js`).
 
 ## Run it
 
@@ -14,7 +25,7 @@ npm run dev
 
 `npm run build` writes a static site to `dist/`. Upload that folder to any web host.
 
-## What it does
+## What the 3D tour does
 
 - **Walk**: drag to look, click or tap the floor to walk there, or use W A S D. Scroll or pinch to zoom.
 - **Dollhouse**: the whole villa with the roof off.

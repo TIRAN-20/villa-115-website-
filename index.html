@@ -3,49 +3,150 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Villa 115 — 3D Tour</title>
-<meta name="claude:search" content="Walkable 3D tour of a two-bedroom villa with a private plunge pool. Look around, walk room to room, open the dollhouse view, follow a guided tour, or wipe between real photos and the 3D model.">
-<meta name="description" content="Walk through Villa 115, a two-bedroom villa with a private plunge pool in Nugegoda, Sri Lanka.">
-<link rel="stylesheet" href="./src/style.css">
+<title>Villa 115: a private pool villa in Nugegoda, Sri Lanka</title>
+<meta name="claude:search" content="Homepage for a two-bedroom villa with a private plunge pool. The title opens onto a pool photo as you scroll, followed by three day plans, a floor plan with pins, room cards, monthly rainfall, a stay enquiry form and a walkable 3D tour. Cream, teal and terracotta travel-magazine style.">
+<meta name="description" content="A two-bedroom villa with a private plunge pool and a sunken lounge in Nugegoda, just outside Colombo. See the floor plan and walk through it in 3D.">
+<meta property="og:title" content="Villa 115, Nugegoda">
+<meta property="og:description" content="Two bedrooms, a sunken lounge and a private plunge pool, just outside Colombo.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#efe9d7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none' stroke='%230d5c5a' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 19V6h18v13M4 24c3-3 5-3 8 0s5 3 8 0 5-3 8 0'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="/photos/12.jpg">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="./src/home/home.css">
 </head>
 <body>
-<canvas id="view" aria-label="Interactive 3D view of Villa 115"></canvas>
+<a class="skip" href="#villa">Skip to content</a>
+<svg hidden><symbol id="mark" viewBox="0 0 32 32" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path stroke="currentColor" d="M7 18V6h18v12M16 6v5m-4 4c0-2.5 1.5-4 4-4s4 1.5 4 4Z"/><path class="wave" d="M3 23c3-2.5 5-2.5 8.500 0s6 2.5 9 0 5.500-2.5 8.500 0"/></symbol></svg>
 
-<div id="compare" hidden>
-  <img id="cmpImg" alt="Original photograph">
-  <div id="cmpBar" role="slider" tabindex="0" aria-label="Compare photo and 3D model" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><span></span></div>
-  <p class="tag left">Photo</p><p class="tag right">3D model</p>
-</div>
-
-<header id="top">
-  <h1>Villa 115</h1>
-  <p id="where" aria-live="polite"></p>
+<header class="nav" id="nav">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Villa 115</a>
+  <nav id="links" aria-label="Main">
+    <a href="#villa">The villa</a><a href="#days">Days</a><a href="#plan">Floor plan</a><a href="#rooms">Rooms</a><a href="#season">When to come</a><a href="./tour.html">3D tour</a>
+  </nav>
+  <a class="btn" href="#stay">Plan a stay</a>
+  <button class="menu" id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button>
 </header>
 
-<nav id="modes" aria-label="View">
-  <button data-mode="walk" aria-pressed="true">Walk</button>
-  <button data-mode="doll" aria-pressed="false">Dollhouse</button>
-  <button data-mode="tour" aria-pressed="false">Guided tour</button>
-  <button data-mode="photo" aria-pressed="false">Compare photos</button>
-</nav>
-
-<aside id="plan" aria-label="Floor plan"><svg id="planSvg"></svg></aside>
-<button id="planBtn" aria-expanded="true" aria-controls="plan">Plan</button>
-
-<div id="rooms" role="group" aria-label="Rooms"></div>
-<div id="shots" role="group" aria-label="Photos to compare" hidden></div>
-<p id="caption" aria-live="polite" hidden></p>
-<p id="hint">Drag to look around. Click the floor to walk there, or use W A S D.</p>
-
-<div id="fade"></div>
-<div id="load">
-  <div>
-    <h2>Villa 115</h2>
-    <p>Nugegoda, Sri Lanka</p>
-    <progress id="bar" max="1" value="0"></progress>
-    <button id="enter" disabled>Loading</button>
+<main id="top">
+<section class="hero" id="hero">
+  <div class="stage">
+    <h1 class="sr">Villa 115, Nugegoda, Sri Lanka</h1>
+    <img class="heroPhoto" id="heroPhoto" src="/photos/12.jpg" width="1440" height="1080" fetchpriority="high" alt="The plunge pool and orange heliconias, looking through open glass doors to the kitchen and sunken lounge">
+    <canvas id="cut" aria-hidden="true"></canvas>
+    <div class="intro" id="intro">
+      <p class="mono metaRow"><span><b>Two bedrooms</b></span><span>Nugegoda · 6.87° N · 79.89° E</span><span>Private pool</span></p>
+      <div class="introFoot">
+        <p><strong>A quiet villa wrapped around a teal pool.</strong><br>Two bedrooms, a sunken lounge, and glass doors that slide open to the water.</p>
+        <div class="chips"><a href="#villa">The pool</a><a href="#rooms">The rooms</a><a href="./tour.html">Walk it in 3D</a></div>
+      </div>
+    </div>
+    <div class="reveal" id="reveal">
+      <div class="glass">
+        <p class="mono"><b>The pool court</b></p>
+        <h2>Slide it open.</h2>
+        <p>Pull back the glass and the living room runs straight out to the water. High walls keep it private.</p>
+        <div class="row"><a class="pill" href="./tour.html#pool">Stand here in 3D</a><a class="pill" href="#plan">See the floor plan</a></div>
+      </div>
+      <dl class="facts"><div><dd>4 m</dd><dt class="mono">Pool</dt></div><div><dd>2</dd><dt class="mono">Bedrooms</dt></div><div><dd>2</dd><dt class="mono">Baths</dt></div></dl>
+    </div>
   </div>
-</div>
-<script type="module" src="./src/main.js"></script>
+</section>
+
+<section class="sec" id="villa"><div class="wrap">
+  <p class="mono eyebrow"><b>01</b> The villa</p>
+  <div class="split">
+    <h2 class="h" data-rise>Two bedrooms, <em>one still pool</em> and a sofa sunk into the floor. Come and do <em class="o">very little.</em></h2>
+    <p class="lead">Villa 115 is the lower villa of a two-storey house in Nugegoda, a residential suburb of Colombo. It has its own entrance, its own walled court, and a kitchen you will want to cook in.</p>
+  </div>
+  <dl class="stats">
+    <div><dd>2</dd><dt>Bedrooms, both with garden doors</dt></div>
+    <div><dd>72<small>in</small></dd><dt>King beds, one in each bedroom</dt></div>
+    <div><dd>2</dd><dt>Bathrooms, one for each bedroom</dt></div>
+    <div><dd>4<small>m</small></dd><dt>Plunge pool, for your stay only</dt></div>
+  </dl>
+</div></section>
+
+<section class="sec light" id="days"><div class="wrap">
+  <p class="mono eyebrow"><b>02</b> Three days</p>
+  <h2 class="h big" data-rise>Three <em>easy</em> days.</h2>
+  <div class="tabs" id="dayTabs" role="tablist" aria-label="Choose a day"></div>
+  <div class="dayGrid" id="dayPanel" role="tabpanel" tabindex="0"></div>
+</div></section>
+
+<section class="sec" id="plan"><div class="wrap">
+  <p class="mono eyebrow"><b>03</b> Floor plan</p>
+  <h2 class="h big" data-rise>The villa on <em>one page.</em></h2>
+  <p class="lead">Tap a pin to see what is there, or pick a room from the list to stand inside it in 3D.</p>
+  <div class="planGrid">
+    <div class="planBox"><svg id="planSvg" aria-hidden="true"></svg><div id="pins"></div><div class="tip" id="tip" role="status"></div></div>
+    <ol class="planList" id="planList"></ol>
+  </div>
+  <p class="fine">Measured from photos, so sizes are approximate. <a href="./tour.html">Open the full 3D tour</a></p>
+</div></section>
+
+<section class="sec dark" id="rooms"><div class="wrap">
+  <p class="mono eyebrow"><b>04</b> The rooms</p>
+  <h2 class="h big" data-rise>Corners and <em>rooms</em> we love.</h2>
+  <div class="between">
+    <p class="lead">Concrete, cane, warm wood and a lot of green. Every room has its own way of looking out.</p>
+    <div class="tabs" id="roomTabs" role="tablist" aria-label="Choose which rooms to see">
+      <button role="tab" id="rt0" aria-controls="live" aria-selected="true">Living</button><button role="tab" id="rt1" aria-controls="sleep" aria-selected="false" tabindex="-1">Sleeping</button>
+    </div>
+  </div>
+  <div class="cards" id="live" role="tabpanel" aria-labelledby="rt0">
+    <a class="card" href="./tour.html#pool"><div class="ph"><img loading="lazy" src="/photos/00.jpg" width="1440" height="1080" alt="Tiled pool steps beside an orange heliconia"><span class="mono">Outside</span></div><h3>The pool court</h3><p>Green stone tiles, heliconias along the wall, and doors on the living room side.</p><p class="mono foot"><span>Walled court</span><span>See in 3D</span></p></a>
+    <a class="card" href="./tour.html#lounge"><div class="ph"><img loading="lazy" src="/photos/06.jpg" width="1440" height="1080" alt="Sunken lounge with a grey L-shaped sofa, teal cushions and a round wooden table"><span class="mono">Lounge</span></div><h3>The sunken lounge</h3><p>Four steps down to a deep sofa, a round table and a 43-inch TV.</p><p class="mono foot"><span>L-shaped sofa</span><span>See in 3D</span></p></a>
+    <a class="card" href="./tour.html#kitchen"><div class="ph"><img loading="lazy" src="/photos/05.jpg" width="1440" height="1080" alt="Kitchen island with four wooden chairs under three woven pendant lamps"><span class="mono">Kitchen</span></div><h3>The long island</h3><p>Four chairs under woven lamps, with the hob, the fridge and the good bowls behind.</p><p class="mono foot"><span>Seats four</span><span>See in 3D</span></p></a>
+  </div>
+  <div class="cards" id="sleep" role="tabpanel" aria-labelledby="rt1" hidden>
+    <a class="card" href="./tour.html#bed1"><div class="ph"><img loading="lazy" src="/photos/04.jpg" width="1080" height="1440" alt="Bedroom one with a wooden king bed and warm abstract painting"><span class="mono">Bedroom one</span></div><h3>The warm one</h3><p>King bed, cane wardrobe, air conditioning and a ceiling fan. Doors to the garden.</p><p class="mono foot"><span>Ensuite</span><span>See in 3D</span></p></a>
+    <a class="card" href="./tour.html#bed2"><div class="ph"><img loading="lazy" src="/photos/30.jpg" width="1440" height="1080" alt="Bedroom two with a cane headboard, teal cushions and a landscape painting"><span class="mono">Bedroom two</span></div><h3>The quiet one</h3><p>The mirror of the first, with a wide dusk landscape above the cane headboard.</p><p class="mono foot"><span>Ensuite</span><span>See in 3D</span></p></a>
+    <a class="card" href="./tour.html#arrive"><div class="ph"><img loading="lazy" src="/photos/28.jpg" width="1440" height="1080" alt="Stone retaining wall covered in hanging plants, with steps up to the villa"><span class="mono">Arrival</span></div><h3>The stone steps</h3><p>Leave the street at the foot of the green wall and climb up to your own door.</p><p class="mono foot"><span>Own entrance</span><span>See in 3D</span></p></a>
+  </div>
+</div></section>
+
+<section class="sec" id="season"><div class="wrap">
+  <p class="mono eyebrow"><b>05</b> When to come</p>
+  <h2 class="h big" data-rise>Pick your <em>season.</em></h2>
+  <p class="lead">It is warm all year, so the thing to plan around is rain.</p>
+  <div class="seasonGrid">
+    <div class="month" id="month" aria-live="polite"></div>
+    <div class="bars" id="bars" role="group" aria-label="Average rainfall by month"></div>
+  </div>
+  <p class="fine legend"><span class="k o"></span>Rain, in mm <span class="k t"></span>Drier months <span>Long-term averages for Colombo</span></p>
+</div></section>
+
+<section class="sec stayWrap" id="stay"><div class="wrap"><div class="stay">
+  <img loading="lazy" src="/photos/19.jpg" width="1440" height="1080" alt="">
+  <div class="stayText">
+    <p class="mono eyebrow">06 Plan a stay</p>
+    <h2 class="h big" data-rise>Stay for <em>one more</em> swim.</h2>
+    <p>Tell us when you would like to come and how many you are. We will reply with availability and the price.</p>
+  </div>
+  <form class="form" id="form">
+    <label class="field"><span class="mono">Arrival</span><input type="date" name="date" id="date" required></label>
+    <div class="two">
+      <div class="field"><span class="mono" id="nl">Nights</span><div class="step"><button type="button" data-step="nights" data-d="-1" aria-label="Fewer nights">−</button><output id="nights" aria-labelledby="nl">3</output><button type="button" data-step="nights" data-d="1" aria-label="More nights">+</button></div></div>
+      <div class="field"><span class="mono" id="gl">Guests</span><div class="step"><button type="button" data-step="guests" data-d="-1" aria-label="Fewer guests">−</button><output id="guests" aria-labelledby="gl">2</output><button type="button" data-step="guests" data-d="1" aria-label="More guests">+</button></div></div>
+    </div>
+    <label class="field"><span class="mono">Your name</span><input type="text" name="name" id="name" autocomplete="name" required></label>
+    <button class="btn wide" type="submit" id="send">Ask about these dates</button>
+    <p class="fine" id="formNote" role="status"></p>
+  </form>
+</div></div></section>
+</main>
+
+<footer class="footer"><div class="wrap">
+  <div class="footGrid">
+    <div><a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Villa 115</a><p>A two-bedroom villa with a private pool in Nugegoda, Sri Lanka.</p><a class="btn" href="#stay">Plan a stay</a></div>
+    <div><p class="mono">Look around</p><a href="#rooms">Rooms</a><a href="#plan">Floor plan</a><a href="./tour.html">3D tour</a></div>
+    <div><p class="mono">Plan</p><a href="#days">Three days</a><a href="#season">When to come</a><a href="#stay">Dates and guests</a></div>
+    <div id="contact"><p class="mono">Contact</p></div>
+  </div>
+  <p class="giant" aria-hidden="true">Villa 115</p>
+  <p class="base"><span>© 2026 Villa 115</span><span>Nugegoda, Sri Lanka</span></p>
+</div></footer>
+<script type="module" src="./src/home/home.js"></script>
 </body>
 </html>
