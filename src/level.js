@@ -1,5 +1,5 @@
-// LEVEL: the one number behind every visual upgrade. 0 is the original look, 9 has everything on.
-export const MAX = 9, DEFAULT = 0;
+// LEVEL: the one number behind every visual upgrade. 0 is the original look, MAX has everything on.
+export const MAX = 8, DEFAULT = 0;
 const clamp = n => Math.max(0, Math.min(MAX, Math.round(n)));
 const asked = new URLSearchParams(location.search).get('level');
 let now = asked !== null && asked !== '' && isFinite(asked) ? clamp(+asked) : DEFAULT;

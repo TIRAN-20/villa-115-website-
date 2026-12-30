@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { loadWorld, applyGains, dollGains, time, zoneAt, ZONES } from './world.js';
+import { loadWorld, applyGains, dollGains, gainOf, time, zoneAt, ZONES } from './world.js';
 import { heightAt, nearest, path, clear } from './nav.js';
 import { SPOTS, SHOTS } from './villa.js';
 import { drawPlan } from './plan.js';
 import { getLevel, setLevel, onLevel } from './level.js';
 import { installToneMapping, createPost } from './post.js';
+import { createAir } from './air.js';
 
 const $ = s => document.querySelector(s), canvas = $('#view'), EYE = 1.55, rad = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, params = new URLSearchParams(location.search);
@@ -170,7 +171,13 @@ function draw() {
   if (world.sunny && world.sun.update(mode === 'doll' ? orbit.target : camera.position, frozen || mode === 'doll')) wake(2);
   if (world.shiny && mode !== 'doll') world.reflect.render(camera, zone);
   if (world.fine) world.ao.render(camera);
-  if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera);
+  if (hdr()) post.render(world.scene, camera, effects()); else renderer.render(world.scene, camera);
+}
+// LEVEL 6: the air. Not in the dollhouse, and Compare photos stays clean.
+let air = null; const phone = matchMedia('(pointer: coarse)').matches;
+function effects() {
+  const clean = mode === 'photo' || mode === 'doll', on = world.sunny && getLevel() >= 6 && !clean && !alone; if (on && !air) air = createAir(renderer, phone); if (!on && air && getLevel() < 6) air.release();
+  return { air: on && !air.slow ? air : null, zone, gains: gainOf };
 }
 let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
 // Shows the small shadows of LEVEL 4 alone, in black and white. For checking, not for visitors.
@@ -208,7 +215,7 @@ function frame(t) {
   if (world.greenery) { world.greenery.cull(zone, p.x, mode === 'doll'); world.order(zone, camera.near, world.greenery.root.visible && mode !== 'doll'); }
   for (const m of world.mirrors) m.visible = mode !== 'doll' && m.userData.zone === zone;
   if (dirty > 0) { dirty--; draw(); frames++;
-    if (!frozen && raw < 400 && frames > 60) { slow += raw > 28 ? 1 : -0.5; if (slow < 0) slow = 0; if (slow > 40 && dpr > 0.8 && !params.has('hq')) { dpr = Math.max(0.8, dpr * 0.8); renderer.setPixelRatio(dpr); slow = 0; resize(); } } }
+    if (!frozen && raw < 400 && frames > 60) { slow += raw > 28 ? 1 : -0.5; if (slow < 0) slow = 0; if (slow > 40 && phone && air && !air.slow && getLevel() >= 6) { air.slow = true; slow = 0; } else if (slow > 40 && dpr > 0.8 && !params.has('hq')) { dpr = Math.max(0.8, dpr * 0.8); renderer.setPixelRatio(dpr); slow = 0; resize(); } } }
 }
 
 // ---------- start ----------
