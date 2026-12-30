@@ -1,0 +1,5 @@
+/* The floor plan, in the tour and on the homepage. Drawn by src/plan.js. */
+.plan .rm{fill:#fff;cursor:pointer;transition:fill .15s var(--out)}.plan .rm:hover{fill:var(--raised)}.plan .rm.on{fill:color-mix(in srgb,var(--accent) 22%,#fff)}.plan .rm:focus-visible{outline:none;stroke:var(--accent);stroke-width:.12}
+.plan .w{fill:var(--ink)}.plan .water{fill:#2f7f86}.plan .pit{fill:#dcdfd9}.plan .fx{fill:#e3e6e1}.plan .rug{fill:#f1f2ef}.plan .steps{fill:#ebede9;stroke:#cdd2cb;stroke-width:.03}.plan .plant{fill:#d3ddcb}.plan .win{fill:#b9c9c8}.plan .dr{fill:#fff}
+.plan text{font:500 .44px var(--sans);fill:var(--ink);pointer-events:none;text-anchor:middle}.plan text.d{font-weight:400;font-size:.4px;fill:var(--soft)}.plan text.wet{fill:#fff}
+.plan .me{fill:var(--ink);stroke:#fff;stroke-width:.07}.plan .cone{fill:#00000033}

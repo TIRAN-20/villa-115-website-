@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--head-->
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of __VILLA__. Use the arrow keys or W A S D to walk."></canvas>
+
+<header id="top">
+  <h1><a href="./index.html" aria-label="__VILLA__, back to the homepage">__VILLA__</a></h1>
+  <p id="where" aria-live="polite"></p>
+</header>
+
+<button id="planBtn" aria-expanded="true" aria-controls="plan">Floor plan</button>
+<aside id="plan" aria-label="Floor plan"><svg id="planSvg" class="plan"></svg></aside>
+
+<nav id="rooms" aria-label="Rooms"></nav>
+<p id="hint">Drag to look around. Click the floor to walk there.</p>
+
+<div id="fade"></div>
+<div id="load">
+  <div>
+    <h2>__VILLA__</h2>
+    <p id="state" role="status">Opening the villa</p>
+    <progress id="bar" max="1" value="0" aria-label="Loading"></progress>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

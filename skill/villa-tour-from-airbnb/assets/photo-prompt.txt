@@ -1,0 +1,32 @@
+HOW TO USE
+Upload ONE photo at a time, paste the main prompt, then add the extra line for that photo.
+Save the result with the SAME file name, then send all of them back in one zip.
+If you still have the original photos from the phone or camera, use those instead. They are bigger and will give a better result.
+
+
+MAIN PROMPT (same for every photo)
+
+Enhance this real photo of a holiday villa so it looks like it was taken by a professional architecture photographer with a full-frame camera and a sharp 24mm lens. This is a photo restoration and retouch, not a new image.
+
+Keep exactly the same: the camera position, framing, crop and aspect ratio; the room and its proportions; every wall, door, window, step and tile; every piece of furniture, lamp, cushion, painting, plant and object, in the same place, number, shape, material and colour. Do not add, remove, move, replace or tidy anything. Do not make any room or the pool look bigger. Do not change what is seen through the windows. Do not turn day into sunset or night.
+
+Improve only the photo quality:
+- Upscale to 4K with real, natural detail in wood grain, concrete, stone, tiles, fabric weave, cane and leaves. No plastic or painted look.
+- Remove noise, blur, haze and JPEG blocks.
+- Balance the light: open the dark corners softly and bring back detail in bright windows and white walls. Keep natural shadows so the room still has depth.
+- Correct the white balance to neutral daylight. White walls look white, not yellow, pink or blue. Wood stays warm, water keeps its real colour.
+- Make vertical lines straight, but do not crop the photo or cut anything off.
+- Gentle, natural contrast and colour. No HDR look, no glow, no extra saturation, no blur added to the background.
+
+No people, no text, no logo, no watermark, no border. Output one photo in the same aspect ratio as the original, at the highest resolution.
+
+
+EXTRA LINE FOR EACH PHOTO (add it at the end of the main prompt)
+
+{{PHOTOS}}
+
+
+CHECK EVERY RESULT BEFORE YOU KEEP IT
+Guests will book from these photos, so they must show the real villa.
+Put the old and new photo side by side. Count the chairs, lamps, steps and windows. Look at the paintings, the table mats and the tiles.
+If something changed, run it again and add: "You changed the [thing]. Keep it exactly as in the original."

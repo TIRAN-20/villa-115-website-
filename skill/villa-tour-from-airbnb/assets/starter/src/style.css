@@ -1,0 +1,53 @@
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import './plan.css';
+/* Colours, type and corners come from src/home/site.js. */
+:root{--out:cubic-bezier(.22,1,.36,1);--lift:0 0 0 1px #0000001a,0 4px 16px #00000024;--edge:16px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--raised);color:var(--ink);font:400 15px/20px var(--sans);font-variant-numeric:tabular-nums}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+canvas#view.drag{cursor:grabbing}
+.embed canvas#view:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* where you are */
+#top{position:fixed;left:max(var(--edge),env(safe-area-inset-left));top:var(--edge);display:flex;align-items:center;min-height:44px;background:var(--page);border-radius:var(--r);box-shadow:var(--lift)}
+#top h1{margin:0;font-size:inherit;font-weight:600}
+#top a{display:block;padding:12px 0 12px 16px;color:inherit;text-decoration:none}#top a:hover{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+#top p{margin:0;padding:12px 16px;color:var(--soft)}
+
+/* rooms, in one bar */
+#rooms{position:fixed;left:50%;bottom:calc(var(--edge) + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:2px;max-width:calc(100% - 2*var(--edge));padding:4px;overflow-x:auto;scrollbar-width:none;background:var(--page);border-radius:10px;box-shadow:var(--lift)}
+#rooms::-webkit-scrollbar{display:none}
+#rooms button{flex:none;min-height:40px;padding:0 12px;border-radius:var(--r);color:var(--soft);white-space:nowrap;transition:background-color .15s var(--out),color .15s var(--out)}
+#rooms button:focus-visible{outline-offset:-2px}
+#rooms button:hover{background:var(--raised);color:var(--ink)}
+#rooms button[aria-current=true]{background:var(--accent);color:#fff}
+
+/* floor plan */
+#planBtn{position:fixed;right:max(var(--edge),env(safe-area-inset-right));top:var(--edge);min-height:44px;padding:0 16px;font-weight:500;background:var(--page);border-radius:var(--r);box-shadow:var(--lift);transition:background-color .15s var(--out)}
+#planBtn:hover{background:var(--raised)}
+#plan{position:fixed;right:max(var(--edge),env(safe-area-inset-right));top:68px;width:min(400px,42vw);background:var(--page);border-radius:10px;padding:12px;box-shadow:var(--lift)}
+#plan svg{display:block;width:100%;height:auto}
+
+#hint{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;width:max-content;max-width:calc(100vw - 32px);padding:8px 12px;border-radius:var(--r);background:var(--ink);color:#fff;font-size:14px;text-align:center;pointer-events:none;transition:opacity .4s var(--out)}
+#fade{position:fixed;inset:0;background:var(--ink);opacity:0;pointer-events:none;transition:opacity .26s var(--out)}
+#fade.on{opacity:1}
+
+/* opening */
+#load{position:fixed;inset:0;display:grid;align-items:end;background:var(--night) url(/photos/hero.webp) 50% 50%/cover;transition:opacity .5s var(--out)}
+#load.gone{opacity:0;pointer-events:none}
+#load>div{width:min(360px,calc(100vw - 32px));margin:clamp(16px,4.4vw,56px);padding:24px;background:var(--page);border-radius:10px}
+#load h2{margin:0;font-size:24px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+#load p{margin:4px 0 20px;color:var(--soft)}
+#load progress{display:block;width:100%;height:4px;border:0;border-radius:2px;overflow:hidden;background:#d5dad3;-webkit-appearance:none;appearance:none}
+#load progress::-webkit-progress-bar{background:#d5dad3}#load progress::-webkit-progress-value{background:var(--accent)}#load progress::-moz-progress-bar{background:var(--accent)}
+
+.embed #top h1{display:none}.embed #top:has(p:empty){display:none}.embed #top p{color:var(--ink);font-weight:500}
+@media (max-width:1240px){#rooms{justify-content:flex-start}}
+@media (max-width:760px){
+  :root{--edge:12px}
+  #plan{left:var(--edge);top:64px;width:auto}#rooms button{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

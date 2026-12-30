@@ -1,0 +1,7 @@
+node_modules
+dist
+work
+shots
+__pycache__
+villa/photos
+.DS_Store
