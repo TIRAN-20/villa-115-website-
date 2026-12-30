@@ -7,7 +7,7 @@ import * as sun from './sun.js';
 
 const SATIN = { strength: 2.2, spread: 0.45, streak: 2.2 }; // how strong, how blurred, how much longer than wide the blur is
 const POLISH = { micro: 0.5, gloss: 0.7, screen: 0.8, speck: 0.75 }; // roughness of the island, hob, TV and counter against LEVEL 4
-const WATER_Y = -0.235, DEEP = [0.0012, 0.0118, 0.0123];
+export const WATER_Y = -0.235, DEEP = [0.0012, 0.0118, 0.0123];
 
 const shared = { uMir: { value: null }, uMirZ: { value: null }, uMirM: { value: new THREE.Matrix4() }, uMirI: { value: new THREE.Matrix4() }, uMirCam: { value: new THREE.Vector3(1e9, 0, 0) }, uMirS: { value: new THREE.Vector4(SATIN.strength, SATIN.spread, SATIN.streak, 1) } };
 export const uniforms = () => ({ ...shared, uPaneA: { value: new THREE.Vector3() }, uPaneB: { value: new THREE.Vector3() }, uPaneG: { value: 1 } });
@@ -70,11 +70,11 @@ ${sun.PARS}
 vec2 slope(vec2 p, float near){ vec2 s=vec2(0.); float a=.0038,f=1.9; vec2 d=vec2(.8,.6);
   for(int i=0;i<8;i++){ float ph=dot(p,d)*f+uTime*(.5+float(i)*.2)+sin(dot(p,d.yx)*f*.37+float(i)); s+=d*cos(ph)*a*(i>4?near:1.); d=mat2(.38,.925,-.925,.38)*d; f*=1.58; a*=.86; } return s; }
 void main(){
-  vec3 E=cameraPosition-vP, V=normalize(E); float far=length(E), near=smoothstep(6.,1.5,far); vec2 s=slope(vP.xz,near); vec3 N=normalize(vec3(-s.x,1.,-s.y));
+  vec3 E=cameraPosition-vP, V=normalize(E); float far=length(E), near=(1.-smoothstep(1.5,6.,far)); vec2 s=slope(vP.xz,near); vec3 N=normalize(vec3(-s.x,1.,-s.y));
   float F=.02+.98*pow(1.-clamp(dot(V,N),0.,1.),5.);
   // Ripples move the picture sideways a little and up and down more, the way it stretches on real water.
   vec3 R=normalize(vec3(V.z,0.,-V.x)), W=normalize(vec3(V.x,0.,V.z)); vec2 uv=vUv.xy/vUv.w+vec2(dot(s,R.xz)*.6,dot(s,W.xz)*1.5)*mix(1.,.55,smoothstep(1.,5.,far))*vec2(1.,clamp(V.y*5.,.12,1.));
-  vec3 c=min(texture2D(tDiffuse,uv).rgb,vec3(14.))*F+uDeep*uSunG*(1.-F)*(.35+.65*smoothstep(.9,.25,V.y)); // the water's own colour, stronger where the look through it is long
+  vec3 c=min(texture2D(tDiffuse,uv).rgb,vec3(14.))*F+uDeep*uSunG*(1.-F)*(.35+.65*(1.-smoothstep(.25,.9,V.y))); // the water's own colour, stronger where the look through it is long
 #ifdef L3
   vec2 g=slope(vP.xz*3.1+5.,near)*3.; vec3 M=normalize(vec3(-s.x-g.x,1.,-s.y-g.y)); float spark=pow(max(dot(reflect(-V,M),uSunDir),0.),1400.);
   if(spark>1e-3) c+=min(uSunC*uSunG*spark*sunAt(vP,vec3(0.,1.,0.))*2.,vec3(20.));

@@ -35,8 +35,8 @@ export function createAir(renderer, phone) {
       vec4 h=uInv*vec4(vUv*2.-1.,textureLod(tDepth,vUv,0.).r*2.-1.,1.); vec3 W=h.xyz/h.w-uEye; float far=length(W); vec3 d=W/far, i=1./(d+vec3(equal(d,vec3(0.)))*1e-6);
       vec3 t0=(uB0-uEye)*i, t1=(uB1-uEye)*i, lo=min(t0,t1), hi=max(t0,t1); float s=max(max(lo.x,lo.y),max(lo.z,0.)), e=min(min(hi.x,hi.y),min(hi.z,far)); vec3 c=vec3(0.);
       if(e>s){ float w=(e-s)/float(STEPS), off=texelFetch(tNoise,ivec2(gl_FragCoord.xy)%textureSize(tNoise,0),0).r, sum=0., sky=0.;
-        for(int k=0;k<STEPS;k++){ vec3 P=uEye+d*(s+w*(float(k)+off)); sum+=ray(P);
-          for(int n=0;n<3;n++){ vec3 q=P-uWinP[n]; float r2=dot(q,q); float near=uWinN[n].w/(uWinN[n].w+5.*r2+1e-4); sky+=near*near*near*max(dot(q,uWinN[n].xyz)/sqrt(r2+.01)*.8+.2,0.); } }
+        for(int k=0;k<STEPS;k++){ float D=s+w*(float(k)+off), open=smoothstep(.2,2.6,D); vec3 P=uEye+d*D; sum+=ray(P)*open; // clear air close to the eye, or the whole picture goes pale
+          for(int n=0;n<3;n++){ vec3 q=P-uWinP[n]; float r2=dot(q,q); float near=uWinN[n].w/(uWinN[n].w+5.*r2+1e-4); sky+=near*near*near*max(dot(q,uWinN[n].xyz)/sqrt(r2+.01)*.8+.2,0.)*open; } }
         float mu=dot(d,uSunDir), phase=.6+.9*pow(max(mu*.5+.5,0.),3.); c=uRay*sum*w*phase+uSky*sky*w; }
       gl_FragColor=vec4(c,dot(W,uLook)); }`);
   const blur = quad('Air smooth', { tex: { value: null }, uDir: { value: new THREE.Vector2() } }, {}, /* glsl */`uniform sampler2D tex; uniform vec2 uDir; varying vec2 vUv;

@@ -3,6 +3,7 @@
 // once from below, for things that touch a floor, table or shelf. Both dim sky and bounced light only, inside the materials,
 // so sun, lamps, glass, the TV, mirrors and water are never darkened. Nothing here runs below LEVEL 4.
 import * as THREE from 'three';
+import * as motion from './motion.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 export const BOTH = 4; const FRONT = 3, STAND = 5; // render layers: one-sided things, two-sided things, things that stand on a surface
@@ -146,7 +147,7 @@ export function createAO(renderer, world, phone) {
         for(int i=-2;i<=2;i++) if(i!=0){ ivec2 q=clamp(at+ivec2(uDir)*i,ivec2(0),ivec2(uSize)-1); vec3 e=posAt(q)-P; float k=(abs(i)==2?.5:1.)*exp(-abs(dot(e,N))/(.0025*c.z+.001))*pow(max(dot(N,normalAt(q)),0.),8.); s+=texelFetch(tAo,q,0).xy*k; w+=k; }
         gl_FragColor=vec4(s/w,c.z,1.); }`,
   }));
-  const face = new THREE.MeshNormalMaterial(), both = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide }), eye = new THREE.PerspectiveCamera(); eye.matrixAutoUpdate = false;
+  const face = new THREE.MeshNormalMaterial(), both = motion.swayPlain(new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })), eye = new THREE.PerspectiveCamera(); eye.matrixAutoUpdate = false;
   for (const o of world.root.children) o.traverse(c => { if (c.isMesh && !/^(sheer|frost|blade|vine|orange|roof)$/.test(c.userData.mat)) c.layers.enable(c.material.side === THREE.DoubleSide ? BOTH : FRONT); });
   // Ferns stay out: their leaflets are finer than a pixel and shaded with a softer normal, so they would only turn black.
   if (!phone) world.greenery.root.traverse(o => { if (o.isInstancedMesh && !o.layers.isEnabled(1) && !/tuft|fern|pebble|vine|Far|horizon|core|spray|clump|palm/.test(o.name) && !/Far|Near|west|east/.test(o.name)) o.layers.enable(BOTH); });

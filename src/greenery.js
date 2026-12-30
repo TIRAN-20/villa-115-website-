@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './level.js';
+import * as motion from './motion.js';
 import * as sun from './sun.js';
 import * as ao from './ao.js';
 
@@ -89,9 +90,12 @@ function material(style, veins, gain, sky, haze, light, far) {
   return new THREE.ShaderMaterial({
     name: 'green:' + style, side: style === 'solid' || style === 'core' ? THREE.FrontSide : THREE.DoubleSide, clipping: true,
     defines: { ...(style === 'leaf' && { LEAF: 1, VEINS: veins.toFixed(1) }), ...((style === 'solid' || style === 'core') && { SOLID: 1 }), ...(style === 'core' && { CORE: 1 }), ...(style === 'tree' && { TREE: 1 }), ...(far && { FAR: 1 }) },
-    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN }, ...sun.uniforms(), ...ao.uniforms() },
+    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN }, ...sun.uniforms(), ...ao.uniforms(), ...motion.uniforms() },
     vertexShader: /* glsl */`
       varying vec3 vN,vC,vW,vO; varying vec2 vUv;
+      #ifndef FAR
+      ${motion.SWAY}
+      #endif
       #include <clipping_planes_pars_vertex>
       void main(){
         mat4 m=modelMatrix; vC=vec3(1.);
@@ -102,7 +106,11 @@ function material(style, veins, gain, sky, haze, light, far) {
           vC=instanceColor;
         #endif
         mat3 q=mat3(m); vec3 s=vec3(dot(q[0],q[0]),dot(q[1],q[1]),dot(q[2],q[2])); vN=normalize(q*(normal/s)); vUv=uv; vO=normalize(m[1].xyz);
-        vec4 w=m*vec4(position,1.); vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
+        vec4 w=m*vec4(position,1.);
+        #ifndef FAR
+          w.xyz+=sway(w.xyz,m[3].xyz);
+        #endif
+        vW=w.xyz; vec4 mvPosition=viewMatrix*w; gl_Position=projectionMatrix*mvPosition;
         #include <clipping_planes_vertex>
       }`,
     fragmentShader: /* glsl */`
@@ -157,7 +165,7 @@ function material(style, veins, gain, sky, haze, light, far) {
 
 // ---------- planting plan ----------
 export function createGreenery(gains, lite) {
-  const P = parts(), root = new THREE.Group(), buckets = new Map(), areas = {}, sky = { value: 1 }, G = {}; root.name = 'greenery';
+  const P = motion.flex(parts()), root = new THREE.Group(), buckets = new Map(), areas = {}, sky = { value: 1 }, G = {}; root.name = 'greenery';
   // light: how much sky and sun reach the area. zone: whose exposure it follows. haze: per metre.
   const AREA = {
     court: { zone: 'court', light: [.50, .10], haze: .001 }, north: { zone: 'ext', light: [.62, .30], haze: .001 },

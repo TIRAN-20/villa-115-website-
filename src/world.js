@@ -9,6 +9,7 @@ import * as surfaces from './surfaces.js';
 import * as sun from './sun.js';
 import * as ao from './ao.js';
 import * as reflect from './reflect.js';
+import * as motion from './motion.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -41,8 +42,8 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
   c/=4.; c=1.17-pow(max(c,0.),1.4); return min(pow(abs(c),8.),1.); }`;
 
 function patch(mat, zone, kind, vcScale) {
-  const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone), ...reflect.uniforms() } };
+  const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping', sheer = mat.name === 'sheer';
+  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone), ...reflect.uniforms(), ...motion.uniforms() } };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -53,7 +54,8 @@ function patch(mat, zone, kind, vcScale) {
     const b = z.box || [-1e4, -1e4, -1e4, 1e4, 1e4, 1e4];
     u.uB0 = { value: new THREE.Vector3(b[0], b[1], b[2]) }; u.uB1 = { value: new THREE.Vector3(b[3], b[4], b[5]) };
     u.uTime = time; Object.assign(u, mat.userData.u2);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+    if (sheer) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + motion.SHEER);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (sheer ? motion.VERTEX_PARS : ''))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform vec3 uProbe,uB0,uB1; uniform vec3 uWB; uniform float uVc,uRef;${pool ? POOL_GLSL : ''}`);
     // Reflections: intersect the ray with the room box so they line up with the walls.
@@ -66,7 +68,7 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <envmap_physical_pars_fragment>', env);
     // Diffuse comes only from the path-traced bake; probes add specular, dimmed where the bake is dark.
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
-      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + ao.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
+      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + motion.LIGHT + ao.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
     maps += reflect.LIGHT; if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
@@ -84,9 +86,9 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <metalnessmap_fragment>', reflect.GLOSS + '#include <metalnessmap_fragment>');
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
     f = f.replace('#include <opaque_fragment>', reflect.EDGE + 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>\n' + ao.VIEW);
-    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + ao.FRAG_PARS + reflect.PARS + 'void main() {').replace('s.color=uSunC*uSunG*v', 's.color=uSunC*uSunG*v*gCaustic').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + reflect.SPECULAR); s.vertexShader = surfaces.vertex(s.vertexShader);
+    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + ao.FRAG_PARS + reflect.PARS + motion.PARS + 'void main() {').replace('s.color=uSunC*uSunG*v', 's.color=uSunC*uSunG*v*gCaustic').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + reflect.SPECULAR); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
-  mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
+  mat.customProgramCacheKey = () => [kind, !!z.box, pool, sheer].join();
   mat.userData.vcScale = vcScale;
   all.push(mat);
   return mat;
@@ -232,7 +234,7 @@ function order(zone, near, on, w) {
   push(w.caps.mat, on ? 4 : 0); if (w.seal) push(w.seal.material, on ? 4 : 0);
 }
 function refresh(renderer, w, envs, level, doll) {
-  const on = level >= 1;
+  const on = level >= 1; if (w.motion) w.motion.set(false); // the fans go back into the rooms before anything else changes
   if (on && !greenery) {
     greenery = w.greenery = createGreenery(gains, PHONE); w.scene.add(greenery.root); greenery.gains(gains);
     for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'lm') { const n = o.userData.mat, g = ROUND[n] ? roundEdges(o.geometry, ROUND[n]) : PANELS.test(n) ? closeGaps(o.geometry, 0.0015) : null; if (g) o.userData.geo = [o.geometry, g]; }
@@ -256,7 +258,9 @@ function refresh(renderer, w, envs, level, doll) {
   // LEVEL 4: shadows in corners and under small things.
   const small = sunny && level >= 4; if (small && !w.ao) w.ao = ao.createAO(renderer, w, PHONE); if (small !== fine) { fine = small; mark(); greenery.ao(on && small && !PHONE); if (!small) w.ao.release(); } w.fine = fine;
   // LEVEL 5: mirrors.
-  const clear = small && level >= 5; if (clear && !w.reflect) { Object.defineProperty(w, 'stamp', { get: () => Object.values(gains).map(g => g.toFixed(3)).join() }); w.reflect = reflect.createReflections(renderer, w, PHONE); } if (w.reflect) w.reflect.set(clear); shiny = clear; w.shiny = clear; mark();
+  const clear = small && level >= 5; if (clear && !w.reflect) { Object.defineProperty(w, 'stamp', { get: () => Object.values(gains).map(g => g.toFixed(3)).join() + lively }); w.reflect = reflect.createReflections(renderer, w, PHONE); } if (w.reflect) w.reflect.set(clear); shiny = clear; w.shiny = clear;
+  // LEVEL 7: movement.
+  lively = clear && level >= 7; if (lively && !w.motion) w.motion = motion.createMotion(w, PHONE); if (w.motion) w.motion.set(lively); w.lively = lively; mark();
   const env = sunny && envs[2] || on && envs[1] || envs[0]; if (env !== w.env || sunny !== wasSunny) { setEnv(w, env); setGains(); }
 }
 
@@ -273,11 +277,11 @@ function shine(w, on) {
   for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'vc') { const d = o.userData, g = o.geometry; if (!d.colors) { const c = skyLight.vertex(o.name, g.attributes.color); d.colors = c ? [g.attributes.color, c] : []; } if (d.colors.length) g.setAttribute('color', d.colors[on ? 1 : 0]); }
 }
 // The switch lives in the material's defines, on top of whatever LEVEL 2 put there.
-let fine = false, shiny = false; // LEVEL 4: small shadows. LEVEL 5: reflections
-const EXTRA = ['L3', 'LITE', 'L4', 'PLAIN', 'STANDS', 'POOL', 'L5', 'PANE', 'MIRROR', 'POLISH'];
+let fine = false, shiny = false, lively = false; // LEVEL 4: small shadows. LEVEL 5: reflections. LEVEL 7: movement
+const EXTRA = ['L3', 'LITE', 'L4', 'PLAIN', 'STANDS', 'POOL', 'L5', 'PANE', 'MIRROR', 'POLISH', 'LAP'];
 function mark() {
   for (const m of all) {
-    const d = m.defines || {}, gl = m.userData.kind === 'gl', want = { ...(sunny && !gl && { L3: '', ...(PHONE && { LITE: '' }) }), ...(fine && !gl && ao.defines(m)), ...(shiny && reflect.defines(m)) };
+    const d = m.defines || {}, gl = m.userData.kind === 'gl', want = { ...(sunny && !gl && { L3: '', ...(PHONE && { LITE: '' }) }), ...(fine && !gl && ao.defines(m)), ...(shiny && reflect.defines(m)), ...(lively && !PHONE && motion.defines(m)) };
     if (EXTRA.every(k => d[k] === want[k])) continue;
     m.defines = { ...d }; for (const k of EXTRA) delete m.defines[k]; Object.assign(m.defines, want); m.needsUpdate = true;
   }

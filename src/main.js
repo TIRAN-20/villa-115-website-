@@ -30,6 +30,8 @@ function place(s) { me.x = s.p[0]; me.z = s.p[2]; const y = heightAt(me.x, me.z)
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---------- walking ----------
+const pace = { x: 0, z: 0 }, owe = { yaw: 0, pitch: 0 }; let spin = 0; const halt = () => { yawV = pitchV = spin = owe.yaw = owe.pitch = pace.x = pace.z = 0; }; const weight = () => world.lively && !calm; // LEVEL 7
+
 function go(x, z, opt = {}) {
   const t = nearest(x, z, opt.reach || 1.4); if (!t) return false;
   const pts = path(nearest(me.x, me.z, 2) || me, t); if (!pts) return false;
@@ -45,7 +47,7 @@ function visit(s, done) {
 function stepWalk(dt) {
   let moved = false;
   if (walkTo) {
-    const w = walkTo; let left = w.v * dt;
+    const w = walkTo; let left = w.v * dt; if (weight() && w.i < w.pts.length) { let rest = 0, a = me; for (let i = w.i; i < w.pts.length; i++) { rest += Math.hypot(w.pts[i].x - a.x, w.pts[i].z - a.z); a = w.pts[i]; } w.age = (w.age || 0) + dt; const ease = x => { x = Math.min(1, x); return x * x * (3 - 2 * x); }; left *= Math.min(.12 + .88 * ease(w.age / .7), .14 + .86 * ease(rest / .9)); }
     while (left > 0 && w.i < w.pts.length) { const p = w.pts[w.i], dx = p.x - me.x, dz = p.z - me.z, d = Math.hypot(dx, dz); if (d <= left) { me.x = p.x; me.z = p.z; left -= d; w.i++; } else { me.x += dx / d * left; me.z += dz / d * left; left = 0; } }
     const k = 1 - Math.exp(-dt * 3.2);
     if (w.i < w.pts.length && w.look) { // face where the path leads
@@ -56,9 +58,14 @@ function stepWalk(dt) {
     moved = true;
   }
   const f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0), t = (keys.arrowleft || keys.q ? 1 : 0) - (keys.arrowright || keys.e ? 1 : 0);
-  if (t) { me.yaw += t * dt * 1.6; moved = true; }
-  if (f || r) {
-    walkTo = null; const v = (keys.shift ? 3.4 : 1.9) * dt / Math.hypot(f, r), s = Math.sin(me.yaw), c = Math.cos(me.yaw), dx = (-s * f + c * r) * v, dz = (-c * f - s * r) * v;
+  if (weight()) { // LEVEL 7: the camera has weight, so it turns, starts and stops softly
+    spin += (t * 1.6 - spin) * (1 - Math.exp(-dt * 8)); if (Math.abs(spin) > 2e-3) { me.yaw += spin * dt; moved = true; }
+    const k = 1 - Math.exp(-dt * 20), y = owe.yaw * k, p = owe.pitch * k; if (Math.abs(owe.yaw) + Math.abs(owe.pitch) > 1e-5) { me.yaw += y; me.pitch += p; owe.yaw -= y; owe.pitch -= p; moved = true; } else owe.yaw = owe.pitch = 0;
+  } else if (t) { me.yaw += t * dt * 1.6; moved = true; }
+  if (f || r) walkTo = null;
+  { const n = Math.hypot(f, r), v = n && (keys.shift ? 3.4 : 1.9) / n, s = Math.sin(me.yaw), c = Math.cos(me.yaw), wx = (-s * f + c * r) * v, wz = (-c * f - s * r) * v, k = weight() && !walkTo ? 1 - Math.exp(-dt * (n ? 7 : 9)) : 1; pace.x += (wx - pace.x) * k; pace.z += (wz - pace.z) * k; if (!n && Math.hypot(pace.x, pace.z) < .02) pace.x = pace.z = 0; }
+  if (pace.x || pace.z) {
+    const dx = pace.x * dt, dz = pace.z * dt;
     const tryTo = (x, z) => { if (clear(me.x, me.z, x, z)) { me.x = x; me.z = z; return true; } };
     if (isNaN(heightAt(me.x, me.z))) { const n = nearest(me.x, me.z, 2); if (n) Object.assign(me, n); }
     tryTo(me.x + dx, me.z + dz) || tryTo(me.x + dx, me.z) || tryTo(me.x, me.z + dz); moved = true;
@@ -87,8 +94,9 @@ canvas.addEventListener('pointermove', e => {
   if (ptrs.size === 2 && ptrs.has(e.pointerId)) { ptrs.set(e.pointerId, e); const [a, b] = [...ptrs.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) me.fov = Math.max(32, Math.min(78, me.fov * pinch / d)); pinch = d; wake(); return; }
   if (drag) {
     const k = camera.fov * rad / innerHeight, dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(8, e.timeStamp - drag.t) / 1000;
+    const soft = weight();
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) { drag.moved = true; canvas.classList.add('drag'); if (walkTo) walkTo.face = null; ring.visible = false; }
-    if (drag.moved) { me.yaw += dx * k; me.pitch += dy * k; yawV = dx * k / dt * .6; pitchV = dy * k / dt * .6; wake(); }
+    if (drag.moved) { if (soft) { owe.yaw += dx * k; owe.pitch += dy * k; } else { me.yaw += dx * k; me.pitch += dy * k; } yawV = dx * k / dt * .6; pitchV = dy * k / dt * .6; wake(); }
     drag.x = e.clientX; drag.y = e.clientY; drag.t = e.timeStamp;
   } else if (e.pointerType === 'mouse') hover = e;
 });
@@ -110,7 +118,7 @@ addEventListener('keyup', e => { delete keys[e.key.toLowerCase()]; }); addEventL
 
 // ---------- modes ----------
 function setMode(m) {
-  if (m === mode) return; const was = mode; mode = m; shot = null; walkTo = null; tour = null; yawV = pitchV = 0; keys = {};
+  if (m === mode) return; const was = mode; mode = m; shot = null; walkTo = null; tour = null; halt(); keys = {};
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   $('#compare').hidden = $('#shots').hidden = m !== 'photo'; $('#rooms').hidden = m === 'photo' || m === 'doll'; $('#caption').hidden = m !== 'tour' && m !== 'photo'; $('#hint').style.opacity = 0; ring.visible = false;
   document.body.dataset.mode = m;
@@ -194,7 +202,7 @@ async function still(o = {}) {
   else if (o.doll) { setMode('walk'); setMode('doll'); orbit.autoRotate = false; }
   else { const s = o.at ? SPOTS.find(s => s.id === o.at) : { p: [o.x, 0, o.z], yaw: o.yaw || 0, pitch: o.pitch || 0, fov: o.fov }; if (!s) throw new Error('No stop ' + o.at); setMode('walk'); place(s); }
   if (o.ao && world.fine) aoAlone(true);
-  yawV = pitchV = 0; keys = {}; hover = null; ring.visible = false; time.value = o.time || 0; wake(6);
+  halt(); keys = {}; hover = null; ring.visible = false; time.value = o.time || 0; wake(6);
   await new Promise(done => { const f = () => dirty > 0 ? requestAnimationFrame(f) : done(); requestAnimationFrame(f); });
   return shot ? shot.rect : null;
 }
@@ -211,7 +219,9 @@ function frame(t) {
   } else if (orbit) orbit.update();
   const p = camera.position, near = mode !== 'doll' && mode !== 'photo' && Math.hypot(p.x - 6.1, p.z + 0.7) < 2.1, ta = near ? 176 : 90;
   if (world.door && Math.abs(doorA - ta) > 0.1) { doorA = frozen ? ta : doorA + (ta - doorA) * (1 - Math.exp(-dt * 4)); world.door.rotation.y = doorA * rad; wake(); }
-  const wet = zone === 'court' || zone === 'hall' || mode === 'doll'; world.water.visible = mode !== 'doll' && wet; if (wet && !calm && !frozen) { time.value += dt; wake(); }
+  // LEVEL 7 moves things you can see from every room but the bathrooms. In Compare photos it holds still.
+  const wet = zone === 'court' || zone === 'hall' || mode === 'doll', lively = world.lively && !calm && mode !== 'photo'; world.water.visible = mode !== 'doll' && wet; if ((world.lively ? lively && !/^b[AB]$/.test(zone) || mode === 'doll' && !calm : wet && !calm) && !frozen) { time.value += dt; wake(); }
+  if (world.lively) world.motion.move(time.value, lively ? 1 : 0, renderer.domElement.height / (2 * Math.tan(camera.fov * rad / 2)));
   if (world.greenery) { world.greenery.cull(zone, p.x, mode === 'doll'); world.order(zone, camera.near, world.greenery.root.visible && mode !== 'doll'); }
   for (const m of world.mirrors) m.visible = mode !== 'doll' && m.userData.zone === zone;
   if (dirty > 0) { dirty--; draw(); frames++;

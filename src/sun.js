@@ -24,7 +24,7 @@ export const toDark = 0.36, toBright = (from, to) => from !== 'hall' ? -0.1 : to
 // Shared by every material. Cascades: 0 and 1 follow the visitor, 2 covers the whole site and never moves.
 const shared = {
   uShade: { value: null }, uShadeM: { value: [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4()] }, uShadeR: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] },
-  uLeaf: { value: null }, uLeafM: { value: new THREE.Matrix4() }, uSunDir: { value: SUN }, uSunC: { value: new THREE.Vector3(...WARM).multiplyScalar(STRENGTH) },
+  uLeaf: { value: null }, uLeafM: { value: new THREE.Matrix4() }, uBreeze: { value: new THREE.Vector2() }, uSunDir: { value: SUN }, uSunC: { value: new THREE.Vector3(...WARM).multiplyScalar(STRENGTH) },
 };
 const zones = {}; for (const z in LOOK) zones[z] = { uSunG: { value: 1 }, uMid: { value: 1 }, uCon: { value: LOOK[z].contrast }, uSkyC: { value: new THREE.Vector3(...LOOK[z].sky) } };
 export const uniforms = zone => ({ ...shared, ...(zone ? zones[zone] : {}) });
@@ -33,7 +33,7 @@ export const setGain = (zone, g, e) => { zones[zone].uSunG.value = g; zones[zone
 // ---------- shader ----------
 export const PARS = /* glsl */`
 #ifdef L3
-uniform sampler2DShadow uShade; uniform mat4 uShadeM[3]; uniform vec2 uShadeR[3]; uniform sampler2D uLeaf; uniform mat4 uLeafM; uniform vec3 uSunDir, uSunC;
+uniform sampler2DShadow uShade; uniform mat4 uShadeM[3]; uniform vec2 uShadeR[3]; uniform sampler2D uLeaf; uniform mat4 uLeafM; uniform vec2 uBreeze; uniform vec3 uSunDir, uSunC;
 float shadeAt(mat4 m, vec2 r, vec2 tile, vec3 P, vec3 N, out float edge){ // r: normal offset in metres, blur radius in map units
   vec3 q=(m*vec4(P+N*r.x,1.)).xyz; vec2 a=abs(q.xy-.5)*2.; edge=max(a.x,a.y); if(edge>=1.) return 1.;
   vec2 c=(clamp(q.xy,.004,.996)+tile)*.5; float s=0.;
@@ -43,7 +43,8 @@ float shadeAt(mat4 m, vec2 r, vec2 tile, vec3 P, vec3 N, out float edge){ // r: 
   for(int i=0;i<9;i++){ vec2 o=vec2(float(i%3),float(i/3))-1.; s+=texture(uShade,vec3(c+o*r.y,q.z))*(2.-abs(o.x))*(2.-abs(o.y)); } return s/16.;
 #endif
 }
-float leafAt(vec3 P){ vec2 q=(uLeafM*vec4(P,1.)).xy; vec2 d=vec2(.0005,0.); return (textureLod(uLeaf,q+d.xy,.8).r+textureLod(uLeaf,q-d.xy,.8).r+textureLod(uLeaf,q+d.yx,.8).r+textureLod(uLeaf,q-d.yx,.8).r)*.25; }
+float leafAt(vec3 P){ vec2 q=(uLeafM*vec4(P,1.)).xy; q+=uBreeze*(.65+.35*sin(q.yx*95.)); // LEVEL 7 lets them sway
+  vec2 d=vec2(.0005,0.); return (textureLod(uLeaf,q+d.xy,.8).r+textureLod(uLeaf,q-d.xy,.8).r+textureLod(uLeaf,q+d.yx,.8).r+textureLod(uLeaf,q-d.yx,.8).r)*.25; }
 // How much sun reaches a point: the sharpest cascade that covers it, blended into the next one so no line shows.
 float sunAt(vec3 P, vec3 N){
   float e, s=shadeAt(uShadeM[0],uShadeR[0],vec2(0.),P,N,e), k=smoothstep(.8,.97,e);
