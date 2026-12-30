@@ -14,6 +14,7 @@ Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run bu
 - `src/sun.js`: LEVEL 3 light. `LOOK` sets exposure, contrast and sky tint for each zone; `STRENGTH` and `WARM` set the sun; `BRANCH` places the leaf shadows. Shadow maps are only redrawn as the visitor walks. The sun's direction comes from `tools/scene.py`
 - `tools/sun.py`: takes the baked sun out of the lightmaps and writes `public/assets/sky/`, so the real-time sun is not counted twice. Run it again after any new bake
 - `src/ao.js`: LEVEL 4 small shadows. `FAR`, `NEAR` and `CONTACT` set size and strength; `TOPS` lists the surfaces things stand on; `NONE` is never darkened. It only dims sky and bounced light, never the sun. `npm run shot -- --level 4 --ao` shows it alone in black and white
+- `src/reflect.js`: LEVEL 5 reflections. `SATIN` sets how strong and how soft the floor mirror is, `POLISH` the shine of island, hob and TV, `DEEP` the water's own colour. A mirror is never drawn inside a mirror, and only when the visitor moves
 - `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
 - `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
 

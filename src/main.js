@@ -168,6 +168,7 @@ let last = 0, slow = 0, doorA = 90, frames = 0, frozen = false;
 const hdr = () => getLevel() > 0 && post.supported;
 function draw() {
   if (world.sunny && world.sun.update(mode === 'doll' ? orbit.target : camera.position, frozen || mode === 'doll')) wake(2);
+  if (world.shiny && mode !== 'doll') world.reflect.render(camera, zone);
   if (world.fine) world.ao.render(camera);
   if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera);
 }

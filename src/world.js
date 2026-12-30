@@ -8,6 +8,7 @@ import { roundEdges, closeGaps } from './edges.js';
 import * as surfaces from './surfaces.js';
 import * as sun from './sun.js';
 import * as ao from './ao.js';
+import * as reflect from './reflect.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -41,7 +42,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone) } };
+  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone), ...reflect.uniforms() } };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -67,7 +68,7 @@ function patch(mat, zone, kind, vcScale) {
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
       .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + ao.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
-    if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
+    maps += reflect.LIGHT; if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
     f = f.replace('#include <lights_fragment_maps>', maps);
     if (pool) f = f.replace('#include <map_fragment>', `
@@ -75,10 +76,15 @@ function patch(mat, zone, kind, vcScale) {
         vec2 wob=vec2(sin(vWP.x*7.+vWP.y*5.+uTime*1.3)+sin(vWP.z*11.-uTime*.9),cos(vWP.z*8.+vWP.y*6.+uTime*1.1)+sin(vWP.x*9.+uTime*.7))*.006*under*min(dep*3.,1.);
         diffuseColor*=texture2D(map,vMapUv+wob);
         vec3 V=normalize(cameraPosition-vWP); float path=dep*(1.+1./max(V.y*.75+.25,.3));
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.+.5*caustic(vWP.xz*2.6+vWP.y*1.7)),under); }`);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.
+#ifndef L5
+          +.5*caustic(vWP.xz*2.6+vWP.y*1.7)
+#endif
+          ),under); ${reflect.POOL} }`);
+    f = f.replace('#include <metalnessmap_fragment>', reflect.GLOSS + '#include <metalnessmap_fragment>');
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
-    f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>\n' + ao.VIEW);
-    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + ao.FRAG_PARS + 'void main() {'); s.vertexShader = surfaces.vertex(s.vertexShader);
+    f = f.replace('#include <opaque_fragment>', reflect.EDGE + 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>\n' + ao.VIEW);
+    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + ao.FRAG_PARS + reflect.PARS + 'void main() {').replace('s.color=uSunC*uSunG*v', 's.color=uSunC*uSunG*v*gCaustic').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>' + reflect.SPECULAR); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
   mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
   mat.userData.vcScale = vcScale;
@@ -105,7 +111,7 @@ function setGains() {
     const g = gains[m.userData.zone], { kind, range, vcScale } = m.userData;
     if (kind === 'lm') m.lightMapIntensity = Math.PI * range * g;
     m.userData.uVc = m.userData.uVc || { value: 1 }; m.userData.uVc.value = Math.PI * (vcScale || 0) * g;
-    if (m.userData.uRef) m.userData.uRef.value = Math.PI * 0.42;
+    m.userData.u2.uPaneG.value = g / E(m.userData.zone); if (m.userData.uRef) m.userData.uRef.value = Math.PI * 0.42;
     m.envMapIntensity = envOn * g / E(m.userData.zone);
   }
   for (const b of basics) b.mat.color.copy(b.base).multiplyScalar(gains[b.zone]);
@@ -249,6 +255,8 @@ function refresh(renderer, w, envs, level, doll) {
   if (sunny && !doll && !envs[2]) { greenery.all(); w.sun.update(new THREE.Vector3(...ZONES.hall.probe), true); envs[2] = capture(renderer, w, z => PHONE || /^(ext|front)$/.test(z) ? 256 : 512, 0.7); }
   // LEVEL 4: shadows in corners and under small things.
   const small = sunny && level >= 4; if (small && !w.ao) w.ao = ao.createAO(renderer, w, PHONE); if (small !== fine) { fine = small; mark(); greenery.ao(on && small && !PHONE); if (!small) w.ao.release(); } w.fine = fine;
+  // LEVEL 5: mirrors.
+  const clear = small && level >= 5; if (clear && !w.reflect) { Object.defineProperty(w, 'stamp', { get: () => Object.values(gains).map(g => g.toFixed(3)).join() }); w.reflect = reflect.createReflections(renderer, w, PHONE); } if (w.reflect) w.reflect.set(clear); shiny = clear; w.shiny = clear; mark();
   const env = sunny && envs[2] || on && envs[1] || envs[0]; if (env !== w.env || sunny !== wasSunny) { setEnv(w, env); setGains(); }
 }
 
@@ -265,12 +273,13 @@ function shine(w, on) {
   for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'vc') { const d = o.userData, g = o.geometry; if (!d.colors) { const c = skyLight.vertex(o.name, g.attributes.color); d.colors = c ? [g.attributes.color, c] : []; } if (d.colors.length) g.setAttribute('color', d.colors[on ? 1 : 0]); }
 }
 // The switch lives in the material's defines, on top of whatever LEVEL 2 put there.
-let fine = false; // LEVEL 4: small shadows
+let fine = false, shiny = false; // LEVEL 4: small shadows. LEVEL 5: reflections
+const EXTRA = ['L3', 'LITE', 'L4', 'PLAIN', 'STANDS', 'POOL', 'L5', 'PANE', 'MIRROR', 'POLISH'];
 function mark() {
   for (const m of all) {
-    if (m.userData.kind === 'gl') continue; const d = m.defines || {}, small = fine; if ('L3' in d === sunny && 'L4' in d === small) continue;
-    m.defines = { ...d }; for (const k of ['L3', 'LITE', 'L4', 'PLAIN', 'STANDS', 'POOL']) delete m.defines[k];
-    if (sunny) { m.defines.L3 = ''; if (PHONE) m.defines.LITE = ''; } if (small) Object.assign(m.defines, ao.defines(m)); m.needsUpdate = true;
+    const d = m.defines || {}, gl = m.userData.kind === 'gl', want = { ...(sunny && !gl && { L3: '', ...(PHONE && { LITE: '' }) }), ...(fine && !gl && ao.defines(m)), ...(shiny && reflect.defines(m)) };
+    if (EXTRA.every(k => d[k] === want[k])) continue;
+    m.defines = { ...d }; for (const k of EXTRA) delete m.defines[k]; Object.assign(m.defines, want); m.needsUpdate = true;
   }
 }
 
@@ -292,7 +301,7 @@ function glass(w) {
   for (const [ax, p, a0, a1, y0, y1, frosted] of w.meta.glass) for (const s of [1, -1]) {
     const m = pane(ax, p, a0, a1, y0, y1, s), q = m.position, zone = zoneAt(q.x + (ax === 'z' ? s * .35 : 0), q.z + (ax === 'x' ? s * .35 : 0));
     const mat = new THREE.MeshStandardMaterial({ name: 'glass', color: 0, roughness: 0.03, metalness: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    patch(mat, zone, 'gl'); mat.envMap = w.env[zone];
+    patch(mat, zone, 'gl'); { const h = [(a1 - a0) / 2, (y1 - y0) / 2], u = mat.userData.u2; u.uPaneA.value.copy(q); u.uPaneB.value.set(ax === 'x' ? h[0] : 0, h[1], ax === 'x' ? 0 : h[0]); } mat.envMap = w.env[zone];
     if (frosted) { m.material = unlit(new THREE.MeshBasicMaterial({ color: 0xdfe8ea, transparent: true, opacity: 0.86, depthWrite: false }), zone, 0.13); } else m.material = mat;
     m.renderOrder = 5; G.add(m);
   }
