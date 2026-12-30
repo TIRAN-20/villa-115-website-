@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import * as air from './air.js';
+import * as film from './film.js';
 
 // Filmic shoulder on luminance-weighted channels: keeps mid-tone colour, rolls highlights off gently.
 export function installToneMapping(renderer) {
@@ -36,26 +37,33 @@ export function createPost(renderer) {
       #ifdef AIR
       ${air.PARS}
       #endif
+      #ifdef FILM
+      ${film.PARS}
+      #endif
       void main(){ gl_FragColor=vec4(texture2D(tScene,vUv).rgb,1.); if(uRaw>.5) return;
         #ifdef AIR
         gl_FragColor.rgb=withAir(gl_FragColor.rgb,vUv);
+        #endif
+        #ifdef FILM
+        gl_FragColor.rgb=filmTone(gl_FragColor.rgb); return;
         #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <dithering_fragment>
       }`,
   }));
+  const flag = (name, on) => { const m = quad.material; if (on === name in m.defines) return; if (on) m.defines[name] = ''; else delete m.defines[name]; m.needsUpdate = true; };
   const overlay = new THREE.Scene(); // screen-space helpers such as the floor marker: never tone mapped
   return {
-    supported, overlay,
+    supported, overlay, get target() { return target; },
     set raw(v) { quad.material.uniforms.uRaw.value = v ? 1 : 0; }, // show the picture as it is, for looking at one pass alone
-    render(scene, camera, fx = {}) { // fx.air: LEVEL 6
+    render(scene, camera, fx = {}) { // fx.air: LEVEL 6. fx.film: LEVEL 8
       renderer.getDrawingBufferSize(size);
       if (!target) target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType) }); // 24-bit: the default 16 lets walls flicker through each other
       else target.setSize(size.x, size.y);
       renderer.setRenderTarget(target); renderer.render(scene, camera);
-      const m = quad.material; if (fx.air) { fx.air.render(target.depthTexture, camera, fx.zone, fx.gains); Object.assign(m.uniforms, fx.air.uniforms); } if (!!fx.air !== 'AIR' in m.defines) { if (fx.air) m.defines.AIR = ''; else delete m.defines.AIR; m.needsUpdate = true; }
-      renderer.setRenderTarget(null); quad.material.uniforms.tScene.value = target.texture; quad.render(renderer);
+      const m = quad.material; if (fx.air) { fx.air.render(target.depthTexture, camera, fx.zone, fx.gains); Object.assign(m.uniforms, fx.air.uniforms); } flag('AIR', !!fx.air); flag('FILM', !!fx.film);
+      renderer.setRenderTarget(fx.film ? fx.film.target(size.x, size.y) : null); m.uniforms.tScene.value = target.texture; quad.render(renderer); if (fx.film) fx.film.render(fx.still, fx.time);
       if (overlay.children.some(o => o.visible)) { renderer.autoClear = false; renderer.render(overlay, camera); renderer.autoClear = true; }
     },
     release() { if (target) { target.depthTexture.dispose(); target.dispose(); target = null; } },

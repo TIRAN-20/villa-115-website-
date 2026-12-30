@@ -17,6 +17,7 @@ Walkable three.js tour of a real rental villa. `npm run dev` to run, `npm run bu
 - `src/reflect.js`: LEVEL 5 reflections. `SATIN` sets how strong and how soft the floor mirror is, `POLISH` the shine of island, hob and TV, `DEEP` the water's own colour. A mirror is never drawn inside a mirror, and only when the visitor moves
 - `src/air.js`: LEVEL 6 light in the air. `AIR` sets the sun rays, the glow round windows and the haze outside; `ROOM` lists the rooms and their windows. Off in the dollhouse, in Compare photos and on slow phones
 - `src/motion.js`: LEVEL 7 movement: breeze in plants, sheers and leaf shadows, ceiling fans, pool light on the white walls, dust in the sun. `MOVE` sets every strength. It all follows `time`, and `wind` 0 holds everything still (reduced motion, Compare photos). The softer camera is `weight()` in `src/main.js`
+- `src/film.js`: LEVEL 8 finish. `FILM` sets exposure, contrast, vignette and grain; `TRUE` holds the real colours of walls, wood, fabric and tiles, measured in `public/photos/`; the last passes smooth thin edges. Compare photos leaves out vignette and grain
 - `src/level.js`: LEVEL, `onLevel(fn)` and the seeded `rng(seed)`
 - `tools/shot.mjs`: screenshots at any stop, photo camera or LEVEL
 

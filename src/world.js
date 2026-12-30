@@ -10,6 +10,7 @@ import * as sun from './sun.js';
 import * as ao from './ao.js';
 import * as reflect from './reflect.js';
 import * as motion from './motion.js';
+import { tint } from './film.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -44,7 +45,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping', sheer = mat.name === 'sheer';
   mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone), ...reflect.uniforms(), ...motion.uniforms() } };
-  mat.dithering = true;
+  mat.userData.uTint = { value: new THREE.Vector3(1, 1, 1) }; mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
     u.uVc = mat.userData.uVc = mat.userData.uVc || { value: 1 };
@@ -53,11 +54,12 @@ function patch(mat, zone, kind, vcScale) {
     u.uProbe = { value: new THREE.Vector3(...z.probe) };
     const b = z.box || [-1e4, -1e4, -1e4, 1e4, 1e4, 1e4];
     u.uB0 = { value: new THREE.Vector3(b[0], b[1], b[2]) }; u.uB1 = { value: new THREE.Vector3(b[3], b[4], b[5]) };
-    u.uTime = time; Object.assign(u, mat.userData.u2);
+    u.uTime = time; Object.assign(u, mat.userData.u2); u.uTint = mat.userData.uTint;
     if (sheer) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + motion.SHEER);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;' + (sheer ? motion.VERTEX_PARS : ''))
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform vec3 uProbe,uB0,uB1; uniform vec3 uWB; uniform float uVc,uRef;${pool ? POOL_GLSL : ''}`);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; uniform vec3 uProbe,uB0,uB1; uniform vec3 uWB,uTint; uniform float uVc,uRef;${pool ? POOL_GLSL : ''}`);
+    f = f.replace('#include <alphamap_fragment>', 'diffuseColor.rgb *= uTint;\n#include <alphamap_fragment>');
     // Reflections: intersect the ray with the room box so they line up with the walls.
     let env = THREE.ShaderChunk.envmap_physical_pars_fragment;
     const key = 'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );';
@@ -235,6 +237,7 @@ function order(zone, near, on, w) {
 }
 function refresh(renderer, w, envs, level, doll) {
   const on = level >= 1; if (w.motion) w.motion.set(false); // the fans go back into the rooms before anything else changes
+  for (const m of all) m.userData.uTint.value.set(1, 1, 1); // so the pictures for reflections never depend on which LEVEL came first
   if (on && !greenery) {
     greenery = w.greenery = createGreenery(gains, PHONE); w.scene.add(greenery.root); greenery.gains(gains);
     for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'lm') { const n = o.userData.mat, g = ROUND[n] ? roundEdges(o.geometry, ROUND[n]) : PANELS.test(n) ? closeGaps(o.geometry, 0.0015) : null; if (g) o.userData.geo = [o.geometry, g]; }
@@ -258,9 +261,11 @@ function refresh(renderer, w, envs, level, doll) {
   // LEVEL 4: shadows in corners and under small things.
   const small = sunny && level >= 4; if (small && !w.ao) w.ao = ao.createAO(renderer, w, PHONE); if (small !== fine) { fine = small; mark(); greenery.ao(on && small && !PHONE); if (!small) w.ao.release(); } w.fine = fine;
   // LEVEL 5: mirrors.
-  const clear = small && level >= 5; if (clear && !w.reflect) { Object.defineProperty(w, 'stamp', { get: () => Object.values(gains).map(g => g.toFixed(3)).join() + lively }); w.reflect = reflect.createReflections(renderer, w, PHONE); } if (w.reflect) w.reflect.set(clear); shiny = clear; w.shiny = clear;
+  const clear = small && level >= 5; if (clear && !w.reflect) { Object.defineProperty(w, 'stamp', { get: () => Object.values(gains).map(g => g.toFixed(3)).join() + lively + w.tinted }); w.reflect = reflect.createReflections(renderer, w, PHONE); } if (w.reflect) w.reflect.set(clear); shiny = clear; w.shiny = clear;
   // LEVEL 7: movement.
   lively = clear && level >= 7; if (lively && !w.motion) w.motion = motion.createMotion(w, PHONE); if (w.motion) w.motion.set(lively); w.lively = lively; mark();
+  // LEVEL 8: true colours.
+  w.tinted = lively && level >= 8; if (w.tinted) for (const m of all) m.userData.uTint.value.fromArray(tint(m));
   const env = sunny && envs[2] || on && envs[1] || envs[0]; if (env !== w.env || sunny !== wasSunny) { setEnv(w, env); setGains(); }
 }
 

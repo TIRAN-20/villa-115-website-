@@ -7,6 +7,7 @@ import { drawPlan } from './plan.js';
 import { getLevel, setLevel, onLevel } from './level.js';
 import { installToneMapping, createPost } from './post.js';
 import { createAir } from './air.js';
+import { createFilm } from './film.js';
 
 const $ = s => document.querySelector(s), canvas = $('#view'), EYE = 1.55, rad = Math.PI / 180;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, params = new URLSearchParams(location.search);
@@ -182,10 +183,12 @@ function draw() {
   if (hdr()) post.render(world.scene, camera, effects()); else renderer.render(world.scene, camera);
 }
 // LEVEL 6: the air. Not in the dollhouse, and Compare photos stays clean.
-let air = null; const phone = matchMedia('(pointer: coarse)').matches;
+// LEVEL 8: the film finish. Compare photos gets the colours and smooth edges, but no vignette or grain.
+let air = null, film = null; const phone = matchMedia('(pointer: coarse)').matches;
 function effects() {
   const clean = mode === 'photo' || mode === 'doll', on = world.sunny && getLevel() >= 6 && !clean && !alone; if (on && !air) air = createAir(renderer, phone); if (!on && air && getLevel() < 6) air.release();
-  return { air: on && !air.slow ? air : null, zone, gains: gainOf };
+  const shot8 = world.sunny && getLevel() >= 8 && !alone; if (shot8 && !film) film = createFilm(renderer, phone); if (!shot8 && film && getLevel() < 8) film.release();
+  return { air: on && !air.slow ? air : null, film: shot8 ? film : null, still: mode === 'photo', time: calm ? 0 : time.value, zone, gains: gainOf };
 }
 let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
 // Shows the small shadows of LEVEL 4 alone, in black and white. For checking, not for visitors.
@@ -246,6 +249,6 @@ function frame(t) {
   $('#bar').value = 1; const go1 = $('#enter'); go1.disabled = false; go1.textContent = 'Enter the villa'; renderer.setAnimationLoop(frame);
   go1.onclick = () => { $('#load').classList.add('gone'); setTimeout(() => $('#load').hidden = true, 900); canvas.focus(); setTimeout(() => $('#hint').style.opacity = 0, 9000); };
   if (params.has('skip')) { $('#load').hidden = true; }
-  window.__villa = { still, resume() { frozen = false; wake(); }, setLevel, get level() { return getLevel(); }, me, camera, world, renderer, setMode, openShot, SHOTS, SPOTS, place, go, visit, ZONES, setSplit, heightAt, wake, get zone() { return zone; }, get mode() { return mode; }, get walking() { return !!walkTo; }, get tour() { return tour; } };
+  window.__villa = { still, post, resume() { frozen = false; wake(); }, setLevel, get level() { return getLevel(); }, me, camera, world, renderer, setMode, openShot, SHOTS, SPOTS, place, go, visit, ZONES, setSplit, heightAt, wake, get zone() { return zone; }, get mode() { return mode; }, get walking() { return !!walkTo; }, get tour() { return tour; } };
   document.documentElement.dataset.ready = '1';
 })().catch(e => { console.error(e); $('#enter').textContent = 'The tour could not load. Reload to try again.'; });

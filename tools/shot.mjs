@@ -1,7 +1,7 @@
 // Screenshots of the tour, frozen at an exact moment, at any LEVEL.
 //   npm run shot -- --at pool --level 0,1          one stop, two levels
 //   npm run shot -- --at all --level 1 --sheet     every stop, plus one contact sheet
-//   npm run shot -- --photo 6 --level 0,9          a Compare photos camera, cropped to the photo
+//   npm run shot -- --photo 6 --level 0,8          a Compare photos camera, cropped to the photo
 //   npm run shot -- --doll --time 4                dollhouse; --time is seconds of pool-water animation
 //   npm run shot -- --at bed1 --level 4 --ao       only the small shadows, black on white
 // Also: --look x,z,yaw,pitch  --size 1280x720  --scale 2  --out folder
