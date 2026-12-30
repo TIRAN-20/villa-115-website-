@@ -89,9 +89,9 @@ function patch(mat, zone, kind, vcScale) {
 // quickly when it gets brighter, slowly when it gets darker.
 let sunny = false; const E = z => ZONES[z].e * (sunny ? sun.LOOK[z].e : 1);
 export function applyGains(cam, blend = 1) {
-  const c = E(cam); let moving = false;
+  const c = E(cam), b = sun.toBright[cam] || sun.toBright; let moving = false;
   for (const z in ZONES) {
-    const from = !sunny ? 0.24 : E(z) > c ? sun.toDark : sun.toBright, t = z === cam ? c : Math.pow(c, from) * Math.pow(E(z), 1 - from), g = sunny && blend < 1 ? gains[z] * Math.pow(t / gains[z], blend * (t > gains[z] ? 0.6 : 1.1)) : gains[z] + (t - gains[z]) * blend;
+    const from = !sunny ? 0.24 : E(z) > c ? sun.toDark : (b[z] ?? b.any), t = z === cam ? c : Math.pow(c, from) * Math.pow(E(z), 1 - from), g = sunny && blend < 1 ? gains[z] * Math.pow(t / gains[z], blend * (t > gains[z] ? 0.6 : 1.1)) : gains[z] + (t - gains[z]) * blend;
     if (Math.abs(g - gains[z]) > 1e-3) moving = true; gains[z] = g;
   }
   setGains(); return moving;
