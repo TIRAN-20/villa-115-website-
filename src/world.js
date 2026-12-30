@@ -7,6 +7,7 @@ import { createGreenery } from './greenery.js';
 import { roundEdges, closeGaps } from './edges.js';
 import * as surfaces from './surfaces.js';
 import * as sun from './sun.js';
+import * as ao from './ao.js';
 
 const A = 'assets/';
 export const WATER_Y = -0.235;
@@ -40,7 +41,7 @@ float caustic(vec2 p){ float t=uTime*.45; vec2 i=p; float c=1.; const float k=.0
 
 function patch(mat, zone, kind, vcScale) {
   const z = ZONES[zone], pool = mat.name === 'pool' || mat.name === 'coping';
-  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone) } };
+  mat.userData = { zone, kind, u2: { ...surfaces.uniforms(zone), ...sun.uniforms(zone), ...ao.uniforms(zone) } };
   mat.dithering = true;
   mat.onBeforeCompile = s => {
     const u = s.uniforms;
@@ -64,7 +65,7 @@ function patch(mat, zone, kind, vcScale) {
     f = f.replace('#include <envmap_physical_pars_fragment>', env);
     // Diffuse comes only from the path-traced bake; probes add specular, dimmed where the bake is dark.
     let maps = THREE.ShaderChunk.lights_fragment_maps.replace('irradiance += getIBLIrradiance( geometryNormal );', '')
-      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
+      .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', 'irradiance *= uWB;\n' + surfaces.LIGHT + sun.LIGHT + ao.LIGHT + '#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )')
       .replace('radiance += iblRadiance;', 'radiance += iblRadiance * mix( clamp( pow( dot( irradiance, vec3(.333) ) / uRef, .6 ), .06, 1. ), .8, metalnessFactor );');
     if (kind === 'vc') { maps = maps.replace('#ifdef USE_LIGHTMAP', 'irradiance += vColor.rgb * uVc;\n#ifdef USE_LIGHTMAP'); f = f.replace('#include <color_fragment>', ''); }
     if (kind === 'gl') maps = maps.replace(/radiance \+= iblRadiance \*.*;/, 'radiance += iblRadiance;');
@@ -76,8 +77,8 @@ function patch(mat, zone, kind, vcScale) {
         vec3 V=normalize(cameraPosition-vWP); float path=dep*(1.+1./max(V.y*.75+.25,.3));
         diffuseColor.rgb*=mix(vec3(1.),vec3(.60,.62,.62)*exp(-vec3(.70,.20,.17)*path)*(1.+.5*caustic(vWP.xz*2.6+vWP.y*1.7)),under); }`);
     // Degenerate normals can yield NaN, which would spread through the reflection mips.
-    f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>');
-    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + 'void main() {'); s.vertexShader = surfaces.vertex(s.vertexShader);
+    f = f.replace('#include <opaque_fragment>', 'outgoingLight = min( mix( vec3(0.), outgoingLight, vec3( greaterThanEqual( outgoingLight, vec3(0.) ) ) ), vec3(40.) );\nif ( !( dot( outgoingLight, vec3(1.) ) >= 0. ) ) outgoingLight = vec3(0.);\n#include <opaque_fragment>\n' + ao.VIEW);
+    s.fragmentShader = surfaces.fragment(f).replace('void main() {', sun.FRAG_PARS + ao.FRAG_PARS + 'void main() {'); s.vertexShader = surfaces.vertex(s.vertexShader);
   };
   mat.customProgramCacheKey = () => [kind, !!z.box, pool].join();
   mat.userData.vcScale = vcScale;
@@ -89,9 +90,9 @@ function patch(mat, zone, kind, vcScale) {
 // quickly when it gets brighter, slowly when it gets darker.
 let sunny = false; const E = z => ZONES[z].e * (sunny ? sun.LOOK[z].e : 1);
 export function applyGains(cam, blend = 1) {
-  const c = E(cam), b = sun.toBright[cam] || sun.toBright; let moving = false;
+  const c = E(cam); let moving = false;
   for (const z in ZONES) {
-    const from = !sunny ? 0.24 : E(z) > c ? sun.toDark : (b[z] ?? b.any), t = z === cam ? c : Math.pow(c, from) * Math.pow(E(z), 1 - from), g = sunny && blend < 1 ? gains[z] * Math.pow(t / gains[z], blend * (t > gains[z] ? 0.6 : 1.1)) : gains[z] + (t - gains[z]) * blend;
+    const from = !sunny ? 0.24 : E(z) > c ? sun.toDark : sun.toBright(cam, z), t = z === cam ? c : Math.pow(c, from) * Math.pow(E(z), 1 - from), g = sunny && blend < 1 ? gains[z] * Math.pow(t / gains[z], blend * (t > gains[z] ? 0.6 : 1.1)) : gains[z] + (t - gains[z]) * blend;
     if (Math.abs(g - gains[z]) > 1e-3) moving = true; gains[z] = g;
   }
   setGains(); return moving;
@@ -246,6 +247,8 @@ function refresh(renderer, w, envs, level, doll) {
   if (on && !doll && !envs[1] && level < 3) { greenery.all(); if (wasSunny && skins) skins.set(false); envs[1] = capture(renderer, w); if (wasSunny && skins) skins.set(level >= 2); } // reflections should show the new garden too
   // LEVEL 3: every room again in the new light, sharper, and with the old reflections in it so shiny things show in shiny things.
   if (sunny && !doll && !envs[2]) { greenery.all(); w.sun.update(new THREE.Vector3(...ZONES.hall.probe), true); envs[2] = capture(renderer, w, z => PHONE || /^(ext|front)$/.test(z) ? 256 : 512, 0.7); }
+  // LEVEL 4: shadows in corners and under small things.
+  const small = sunny && level >= 4; if (small && !w.ao) w.ao = ao.createAO(renderer, w, PHONE); if (small !== fine) { fine = small; mark(); greenery.ao(on && small && !PHONE); if (!small) w.ao.release(); } w.fine = fine;
   const env = sunny && envs[2] || on && envs[1] || envs[0]; if (env !== w.env || sunny !== wasSunny) { setEnv(w, env); setGains(); }
 }
 
@@ -262,7 +265,14 @@ function shine(w, on) {
   for (const o of w.root.children) if (o.isMesh && o.userData.kind === 'vc') { const d = o.userData, g = o.geometry; if (!d.colors) { const c = skyLight.vertex(o.name, g.attributes.color); d.colors = c ? [g.attributes.color, c] : []; } if (d.colors.length) g.setAttribute('color', d.colors[on ? 1 : 0]); }
 }
 // The switch lives in the material's defines, on top of whatever LEVEL 2 put there.
-function mark() { for (const m of all) if (m.userData.kind !== 'gl' && ('L3' in (m.defines || {})) !== sunny) { m.defines = { ...m.defines }; if (sunny) { m.defines.L3 = ''; if (PHONE) m.defines.LITE = ''; } else { delete m.defines.L3; delete m.defines.LITE; } m.needsUpdate = true; } }
+let fine = false; // LEVEL 4: small shadows
+function mark() {
+  for (const m of all) {
+    if (m.userData.kind === 'gl') continue; const d = m.defines || {}, small = fine; if ('L3' in d === sunny && 'L4' in d === small) continue;
+    m.defines = { ...d }; for (const k of ['L3', 'LITE', 'L4', 'PLAIN', 'STANDS', 'POOL']) delete m.defines[k];
+    if (sunny) { m.defines.L3 = ''; if (PHONE) m.defines.LITE = ''; } if (small) Object.assign(m.defines, ao.defines(m)); m.needsUpdate = true;
+  }
+}
 
 function pane(ax, p, a0, a1, y0, y1, sign) {
   const g = new THREE.PlaneGeometry(a1 - a0, y1 - y0), m = new THREE.Mesh(g);

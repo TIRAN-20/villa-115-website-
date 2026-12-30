@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from './level.js';
 import * as sun from './sun.js';
+import * as ao from './ao.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 const SMALL = 1; // render layer for fine detail that reflections skip
@@ -88,7 +89,7 @@ function material(style, veins, gain, sky, haze, light, far) {
   return new THREE.ShaderMaterial({
     name: 'green:' + style, side: style === 'solid' || style === 'core' ? THREE.FrontSide : THREE.DoubleSide, clipping: true,
     defines: { ...(style === 'leaf' && { LEAF: 1, VEINS: veins.toFixed(1) }), ...((style === 'solid' || style === 'core') && { SOLID: 1 }), ...(style === 'core' && { CORE: 1 }), ...(style === 'tree' && { TREE: 1 }), ...(far && { FAR: 1 }) },
-    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN }, ...sun.uniforms() },
+    uniforms: { uGain: gain, uSky: sky, uHaze: { value: haze }, uLight: { value: new THREE.Vector2(...light) }, uSun: { value: SUN }, ...sun.uniforms(), ...ao.uniforms() },
     vertexShader: /* glsl */`
       varying vec3 vN,vC,vW,vO; varying vec2 vUv;
       #include <clipping_planes_pars_vertex>
@@ -108,7 +109,7 @@ function material(style, veins, gain, sky, haze, light, far) {
       uniform float uGain,uSky,uHaze; uniform vec2 uLight; uniform vec3 uSun; varying vec3 vN,vC,vW,vO; varying vec2 vUv;
       #include <common>
       #include <clipping_planes_pars_fragment>
-      ${sun.PARS}
+      ${sun.PARS}${ao.PARS}
       void main(){
         #include <clipping_planes_fragment>
         vec3 N=normalize(vN), E=cameraPosition-vW, V=normalize(E), a=vC; float thin=1.;
@@ -136,6 +137,9 @@ function material(style, veins, gain, sky, haze, light, far) {
           #else
             sun*=sunAt(vW,N);
           #endif
+        #endif
+        #ifdef L4
+          { vec2 o=aoScreen(-(viewMatrix*vec4(vW,1.)).z); sky*=.4+.6*o.x*o.y; } // deeper between the leaves and at the soil
         #endif
         vec3 c=a*(sky+sun*max(nl,0.));
         #ifndef SOLID
@@ -277,6 +281,7 @@ export function createGreenery(gains, lite) {
   return {
     root, stats, areas, leaf: [P.spray, P.palm],
     sun(on) { root.traverse(o => { const m = o.material; if (m && ('L3' in m.defines) !== on) { if (on) Object.assign(m.defines, { L3: 1, ...(lite && { LITE: 1 }) }); else delete m.defines.L3; m.needsUpdate = true; } }); },
+    ao(on) { root.traverse(o => { const m = o.material; if (m && o.layers.isEnabled(ao.BOTH) && ('L4' in m.defines) !== on) { if (on) m.defines.L4 = 1; else delete m.defines.L4; m.needsUpdate = true; } }); },
     gains(g) { for (const z in G) G[z].value = g[z]; sky.value = g.court * .42; },
     // Only draw what the current room can see; walls hide the rest.
     cull(zone, x, doll) {

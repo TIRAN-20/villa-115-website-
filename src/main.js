@@ -168,16 +168,24 @@ let last = 0, slow = 0, doorA = 90, frames = 0, frozen = false;
 const hdr = () => getLevel() > 0 && post.supported;
 function draw() {
   if (world.sunny && world.sun.update(mode === 'doll' ? orbit.target : camera.position, frozen || mode === 'doll')) wake(2);
+  if (world.fine) world.ao.render(camera);
   if (hdr()) post.render(world.scene, camera); else renderer.render(world.scene, camera);
 }
 let toastT; function toast(s) { const t = $('#toast'); t.textContent = s; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1200); }
+// Shows the small shadows of LEVEL 4 alone, in black and white. For checking, not for visitors.
+let alone = null;
+function aoAlone(on) {
+  if (alone) { alone.forEach(o => { o.visible = true; }); alone = null; world.scene.background = null; } post.raw = on; world.ao.view = on; if (!on) return;
+  alone = [world.sky, world.ground, world.panes, world.greenery.root, ...world.root.children.filter(o => o.userData.mat === 'sheer' || o.userData.mat === 'frost')].filter(o => o.visible); alone.forEach(o => { o.visible = false; }); world.scene.background = new THREE.Color(1, 1, 1);
+}
 // Freeze the tour at one exact moment and draw it: { at: 'pool' } | { photo: 6 } | { doll: true } | { x, z, yaw, pitch, fov }, plus level and time.
 async function still(o = {}) {
-  frozen = true; if (o.level !== undefined) setLevel(o.level);
+  frozen = true; if (alone) aoAlone(false); if (o.level !== undefined) setLevel(o.level);
   if (world.loading) await world.loading.then(() => world.refresh(getLevel(), mode === 'doll'));
   if (o.photo !== undefined) { const s = SHOTS.find(s => s.id === +o.photo); if (!s) throw new Error('No photo ' + o.photo); setMode('photo'); openShot(s); }
   else if (o.doll) { setMode('walk'); setMode('doll'); orbit.autoRotate = false; }
   else { const s = o.at ? SPOTS.find(s => s.id === o.at) : { p: [o.x, 0, o.z], yaw: o.yaw || 0, pitch: o.pitch || 0, fov: o.fov }; if (!s) throw new Error('No stop ' + o.at); setMode('walk'); place(s); }
+  if (o.ao && world.fine) aoAlone(true);
   yawV = pitchV = 0; keys = {}; hover = null; ring.visible = false; time.value = o.time || 0; wake(6);
   await new Promise(done => { const f = () => dirty > 0 ? requestAnimationFrame(f) : done(); requestAnimationFrame(f); });
   return shot ? shot.rect : null;

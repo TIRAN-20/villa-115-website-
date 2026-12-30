@@ -3,6 +3,7 @@
 //   npm run shot -- --at all --level 1 --sheet     every stop, plus one contact sheet
 //   npm run shot -- --photo 6 --level 0,9          a Compare photos camera, cropped to the photo
 //   npm run shot -- --doll --time 4                dollhouse; --time is seconds of pool-water animation
+//   npm run shot -- --at bed1 --level 4 --ao       only the small shadows, black on white
 // Also: --look x,z,yaw,pitch  --size 1280x720  --scale 2  --out folder
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,7 +40,7 @@ try {
 
   mkdirSync(out, { recursive: true }); const made = [];
   for (const [name, view] of views) for (const level of levels) {
-    const r = await page.evaluate(o => __villa.still(o), { ...view, level, time }), file = `${out}/${name}_L${level}.png`;
+    const r = await page.evaluate(o => __villa.still(o), { ...view, level, time, ao: !!opt.ao }), file = `${out}/${name}_L${level}${opt.ao ? '_ao' : ''}.png`;
     await page.screenshot({ path: file, ...(r && { clip: { x: Math.round(r.x), y: Math.round(r.y), width: Math.floor(r.w), height: Math.floor(r.h) } }) });
     made.push([`${name}, level ${level}`, file]); console.log(file);
   }

@@ -27,12 +27,12 @@ export function createPost(renderer) {
   const gl = renderer.getContext(), supported = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   const size = new THREE.Vector2(); let target = null;
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({
-    name: 'Output', uniforms: { tScene: { value: null } }, depthTest: false, depthWrite: false, dithering: true,
+    name: 'Output', uniforms: { tScene: { value: null }, uRaw: { value: 0 } }, depthTest: false, depthWrite: false, dithering: true,
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
-    fragmentShader: /* glsl */`uniform sampler2D tScene; varying vec2 vUv;
+    fragmentShader: /* glsl */`uniform sampler2D tScene; uniform float uRaw; varying vec2 vUv;
       #include <common>
       #include <dithering_pars_fragment>
-      void main(){ gl_FragColor=vec4(texture2D(tScene,vUv).rgb,1.);
+      void main(){ gl_FragColor=vec4(texture2D(tScene,vUv).rgb,1.); if(uRaw>.5) return;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <dithering_fragment>
@@ -41,6 +41,7 @@ export function createPost(renderer) {
   const overlay = new THREE.Scene(); // screen-space helpers such as the floor marker: never tone mapped
   return {
     supported, overlay,
+    set raw(v) { quad.material.uniforms.uRaw.value = v ? 1 : 0; }, // show the picture as it is, for looking at one pass alone
     render(scene, camera) {
       renderer.getDrawingBufferSize(size);
       if (!target) target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType) }); // 24-bit: the default 16 lets walls flicker through each other

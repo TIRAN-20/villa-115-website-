@@ -19,7 +19,7 @@ export const LOOK = {
 };
 // Looking from one zone into another, the eye settles partly on what it sees. At LEVEL 2 this was 0.24 both ways: the garden
 // burned out to white from a bedroom, and rooms glowed when seen from outside.
-export const toDark = 0.36, toBright = { any: -0.1, hall: { ext: 0.55, court: 0.15, any: 0 } }; // from the living room, the side garden is in shade and needs the eye to open up
+export const toDark = 0.36, toBright = (from, to) => from !== 'hall' ? -0.1 : to === 'ext' ? 0.55 : to === 'court' ? 0.15 : 0; // from the living room, the side garden is in shade and needs the eye to open up
 
 // Shared by every material. Cascades: 0 and 1 follow the visitor, 2 covers the whole site and never moves.
 const shared = {
