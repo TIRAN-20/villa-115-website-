@@ -245,6 +245,8 @@ function frame(t) {
   for (const s of SHOTS) { const b = document.createElement('button'); b.dataset.id = s.id; b.innerHTML = `<img loading="lazy" src="photos/${String(s.id).padStart(2, '0')}s.jpg" alt="${s.t}">`; b.onclick = () => openShot(s); $('#shots').append(b); }
   document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
   const planBtn = $('#planBtn'), setPlan = v => { $('#plan').hidden = !v; planBtn.setAttribute('aria-expanded', v); }; planBtn.onclick = () => setPlan($('#plan').hidden); if (innerWidth < 760) setPlan(false);
+  // Wait for the files of this LEVEL, so the look never jumps after the visitor walks in. On a very slow line, open after 20 seconds and let them follow.
+  if (world.loading) await Promise.race([world.loading.catch(() => {}), new Promise(done => setTimeout(done, 20000))]);
   camera.position.set(me.x, me.y + EYE, me.z); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); draw();
   $('#bar').value = 1; const go1 = $('#enter'); go1.disabled = false; go1.textContent = 'Enter the villa'; renderer.setAnimationLoop(frame);
   go1.onclick = () => { $('#load').classList.add('gone'); setTimeout(() => $('#load').hidden = true, 900); canvas.focus(); setTimeout(() => $('#hint').style.opacity = 0, 9000); };

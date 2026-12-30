@@ -35,7 +35,7 @@ npm run dev
 
 ## Visual levels
 
-Every graphics upgrade sits behind one number, LEVEL. Press 0 to 8 while the tour is open, or add `?level=N` to the address. 0 is the original look and the default.
+Every graphics upgrade sits behind one number, LEVEL. Press 0 to 8 while the tour is open, or add `?level=N` to the address. 8 is the full look and the default. 0 is the original look.
 
 To save frozen screenshots into `shots/` (needs Playwright):
 
