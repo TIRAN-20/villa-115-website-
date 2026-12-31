@@ -97,7 +97,7 @@ Find the one place: something in a room → `villa.py`; brightness or tint → `
 ## If something does not work
 | problem | do |
 |---|---|
-| Blender does not install | `setup.sh` prints why; needs an x86-64 Linux, Mac or Windows machine and about 1 GB of space. Without it no tour can be baked: say so, deliver the homepage with photos and offer the tour later |
+| Blender does not install | `setup.sh` prints why; needs an x86-64 Linux, Mac or Windows machine and about 1 GB of space. Without it no tour can be made: say so at once, with the reason, and offer to continue on a machine where it installs |
 | fewer than 5 usable photos | tell the person which rooms are missing and ask for phone photos from two corners of each |
 | studio or small apartment | same steps, one `room`, one or two stops |
 | very large house | main floor and best bedroom first, then add rooms with `--only` |

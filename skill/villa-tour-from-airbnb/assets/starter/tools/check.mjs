@@ -32,5 +32,12 @@ const tour = async phone => {
     say(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: nothing sticks out sideways`); await p.screenshot({ path: `${out}/${phone ? 'tour-phone' : 'tour'}.png` });
   } finally { await b.close(); }
 };
+const inside = async () => { // the button on the homepage opens the tour in the page itself
+  const b = await chromium.launch({ args: gl }); try {
+    const p = await b.newPage({ viewport: { width: 1000, height: 640 }, reducedMotion: 'reduce' }); watch(p, 'tour in the homepage'); await p.goto(url); await p.locator('#tourStart').click();
+    const f = await (await p.waitForSelector('#tourBox iframe')).contentFrame(); await f.waitForSelector('html[data-ready="1"]', { state: 'attached' }); say(true, 'homepage: the button starts the tour inside the page');
+    await p.screenshot({ path: out + '/tour-inside.png' }); await p.locator('#tourClose').click(); say(await p.locator('#tourStart').isVisible() && !await p.locator('#tourBox iframe').count(), 'homepage: closing the tour brings the picture back');
+  } finally { await b.close(); }
+};
 if (i < 0) { const all = readdirSync(root + 'dist', { recursive: true }).map(f => root + 'dist/' + f).filter(f => statSync(f).isFile()), mb = all.reduce((n, f) => n + statSync(f).size, 0) / 1e6; say(mb < 40, `whole website ${mb.toFixed(1)} MB in ${all.length} files`); say(existsSync(root + 'public/photos/tour.webp'), 'cover picture of the tour is there'); }
-await Promise.all([home(), tour(false), tour(true)]); if (server) await server.close(); console.log(bad ? `${bad} problem${bad > 1 ? 's' : ''}` : 'All good'); process.exit(bad ? 1 : 0);
+await Promise.all([home(), tour(false), tour(true), inside()]); if (server) await server.close(); console.log(bad ? `${bad} problem${bad > 1 ? 's' : ''}` : 'All good'); process.exit(bad ? 1 : 0);

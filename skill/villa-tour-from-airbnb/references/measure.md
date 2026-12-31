@@ -11,6 +11,8 @@ x east, y up, z south, metres. Put the origin in the corner of the main room tha
 Not every room needs to be in the first solve. Solve the main room with its outdoor space first, then add the bedrooms by adding names and photos. If a bedroom never appears in the same photo as another room, solve it in a file of its own with its own origin and place it by the shared wall.
 
 ## 3. Mark points
+The full format of `measure.json` (`sizes`, `known`, `photos`) is at the top of `scripts/measure.py`.
+
 For each room pick 2 to 4 photos from different corners. In each photo mark 8 to 20 points: `["0 H -D", 812, 143]` means the corner x=0, y=H, z=-D is at pixel (812, 143) of the full-size file.
 
 Good points: where wall, wall and ceiling meet; door and window corners; edges of built-in furniture; corners of the pool; tile joints counted from a corner. Bad points: anything soft, cushions, curtains, the rim of a round table, things that may have been moved between photos.
